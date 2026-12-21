@@ -11,7 +11,7 @@ import {
   Trash2,
   Upload
 } from 'lucide-react';
-import { api, getApiErrorMessage } from '../api/client';
+import { api, getApiErrorMessage, resolveApiUrl } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { DocumentDetail, DocumentVersion } from '../types';
@@ -78,7 +78,7 @@ export function DocumentDetailPage() {
       const res = await api.get<{ downloadUrl: string }>(
         `/documents/${documentId}/versions/${versionId}/download-url`
       );
-      window.location.assign(res.data.downloadUrl);
+      window.location.assign(resolveApiUrl(res.data.downloadUrl));
     } catch (err) {
       showToast(getApiErrorMessage(err), 'error');
     }
