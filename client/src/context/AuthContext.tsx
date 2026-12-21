@@ -1,11 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { api } from '../api/client';
-import { User } from '../types';
+import { Role, User } from '../types';
+
+interface RegisterPayload {
+  fullName: string;
+  email: string;
+  password: string;
+  role: Role;
+  organisationSlug: string;
+}
 
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<User>;
+  register: (payload: RegisterPayload) => Promise<User>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -37,6 +46,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.data.user;
   }, []);
 
+  const register = useCallback(async (payload: RegisterPayload) => {
+    const res = await api.post<{ user: User }>('/auth/register', payload);
+    setUser(res.data.user);
+    return res.data.user;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout');
@@ -46,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

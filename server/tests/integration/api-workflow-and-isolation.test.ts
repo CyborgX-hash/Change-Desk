@@ -192,6 +192,34 @@ describe('Authentication & unauthenticated access', () => {
     expect(setCookie).toMatch(/HttpOnly/i);
     expect(good.body.user.organisation.id).toBe(alphaOrgId);
   });
+
+  it('registers a new user for a chosen role and organisation and rejects duplicate email', async () => {
+    const regAgent = request.agent(app);
+    const regRes = await regAgent.post('/api/auth/register').send({
+      fullName: 'New Alpha Reviewer',
+      email: 'new-reviewer@alpha.test',
+      password: 'SecurePassword!2026',
+      role: 'REVIEWER',
+      organisationSlug: 'org-alpha'
+    });
+    expect(regRes.status).toBe(201);
+    expect(regRes.body.user.role).toBe('REVIEWER');
+    expect(regRes.body.user.organisation.id).toBe(alphaOrgId);
+    expect(regRes.headers['set-cookie']?.join(';') || '').toMatch(/HttpOnly/i);
+
+    const meRes = await regAgent.get('/api/auth/me');
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.user.email).toBe('new-reviewer@alpha.test');
+
+    const dupRes = await request(app).post('/api/auth/register').send({
+      fullName: 'Duplicate',
+      email: 'new-reviewer@alpha.test',
+      password: 'SecurePassword!2026',
+      role: 'DESIGNER',
+      organisationSlug: 'org-alpha'
+    });
+    expect(dupRes.status).toBe(409);
+  });
 });
 
 describe('End-to-end document versioning, AI comparison, RBAC, review & notifications', () => {

@@ -34,6 +34,17 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required').max(200)
 });
 
+export const registerSchema = z.object({
+  fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(120),
+  email: z.string().trim().email('Please enter a valid email address').max(255),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(200),
+  role: z.enum(['DESIGNER', 'REVIEWER', 'MARKETING', 'SALES']),
+  organisationSlug: z.string().trim().min(2, 'Please select an organisation').max(80)
+});
+
 export const createProjectSchema = z.object({
   name: z.string().trim().min(2, 'Project name must be at least 2 characters').max(120),
   code: z

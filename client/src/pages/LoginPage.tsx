@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import {
   FileDiff,
@@ -10,7 +10,8 @@ import {
   EyeOff
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { getApiErrorMessage } from '../api/client';
+import { api, getApiErrorMessage } from '../api/client';
+import { OrganisationSummary, Role } from '../types';
 import { Button } from '../components/ui';
 import styles from './LoginPage.module.css';
 
@@ -22,14 +23,49 @@ const DEMO_ACCOUNTS = [
   { org: 'Beta', role: 'Reviewer', email: 'reviewer@beta.demo', password: 'BetaReview#2026' }
 ];
 
+const ROLE_OPTIONS: Array<{ value: Role; label: string; hint: string }> = [
+  { value: 'DESIGNER', label: 'Designer', hint: 'Upload project briefs, manage versions & run AI comparisons' },
+  { value: 'REVIEWER', label: 'Reviewer', hint: 'Inspect evidence & approve or reject pending changes' },
+  { value: 'MARKETING', label: 'Marketing', hint: 'View approved Marketing changes & alerts' },
+  { value: 'SALES', label: 'Sales', hint: 'View approved Sales changes & alerts' }
+];
+
 export function LoginPage() {
-  const { user, login } = useAuth();
+  const { user, login, register } = useAuth();
   const navigate = useNavigate();
+
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [showDemoAccounts, setShowDemoAccounts] = useState(false);
+
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState<Role>('DESIGNER');
+  const [organisationSlug, setOrganisationSlug] = useState('org-alpha');
+  const [organisations, setOrganisations] = useState<OrganisationSummary[]>([
+    { id: 'alpha', name: 'Organisation Alpha', slug: 'org-alpha' },
+    { id: 'beta', name: 'Organisation Beta', slug: 'org-beta' }
+  ]);
+
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .get<{ organisations: OrganisationSummary[] }>('/auth/organisations')
+      .then((res) => {
+        if (res.data.organisations.length > 0) {
+          setOrganisations(res.data.organisations);
+          setOrganisationSlug((prev) =>
+            res.data.organisations.some((o) => o.slug === prev)
+              ? prev
+              : res.data.organisations[0].slug
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   if (user) {
     return <Navigate to="/" replace />;
@@ -40,20 +76,38 @@ export function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
+      if (mode === 'signin') {
+        await login(email.trim(), password);
+      } else {
+        await register({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          password,
+          role,
+          organisationSlug
+        });
+      }
       navigate('/', { replace: true });
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Invalid email or password'));
+      setError(
+        getApiErrorMessage(
+          err,
+          mode === 'signin' ? 'Invalid email or password' : 'Unable to create account'
+        )
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   const fillCredentials = (acctEmail: string, acctPassword: string) => {
+    setMode('signin');
     setEmail(acctEmail);
     setPassword(acctPassword);
     setError(null);
   };
+
+  const selectedRoleHint = ROLE_OPTIONS.find((r) => r.value === role)?.hint;
 
   return (
     <div className={styles.layout}>
@@ -101,9 +155,40 @@ export function LoginPage() {
 
       <section className={styles.formPanel}>
         <div className={styles.formCard}>
-          <h2 className={styles.formTitle}>Sign in to your workspace</h2>
+          <div className={styles.modeTabs} role="tablist" aria-label="Authentication mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signin'}
+              className={`${styles.modeTab} ${mode === 'signin' ? styles.modeTabActive : ''}`}
+              onClick={() => {
+                setMode('signin');
+                setError(null);
+              }}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'signup'}
+              className={`${styles.modeTab} ${mode === 'signup' ? styles.modeTabActive : ''}`}
+              onClick={() => {
+                setMode('signup');
+                setError(null);
+              }}
+            >
+              Create account
+            </button>
+          </div>
+
+          <h2 className={styles.formTitle}>
+            {mode === 'signin' ? 'Sign in to your workspace' : 'Create your workspace account'}
+          </h2>
           <p className={styles.formSubtitle}>
-            Your organisation workspace is determined automatically from your account.
+            {mode === 'signin'
+              ? 'Your organisation workspace is determined automatically from your account.'
+              : 'Choose your organisation and role to register a new account.'}
           </p>
 
           {error && (
@@ -113,6 +198,58 @@ export function LoginPage() {
           )}
 
           <form onSubmit={handleSubmit} className={styles.form}>
+            {mode === 'signup' && (
+              <>
+                <label className={styles.field}>
+                  <span className={styles.label}>Full name</span>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    autoComplete="name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="e.g. Jordan Patel"
+                    className={styles.input}
+                  />
+                </label>
+
+                <div className={styles.twoColFields}>
+                  <label className={styles.field}>
+                    <span className={styles.label}>Organisation</span>
+                    <select
+                      className={styles.input}
+                      value={organisationSlug}
+                      onChange={(e) => setOrganisationSlug(e.target.value)}
+                    >
+                      {organisations.map((org) => (
+                        <option key={org.slug} value={org.slug}>
+                          {org.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className={styles.field}>
+                    <span className={styles.label}>Role</span>
+                    <select
+                      className={styles.input}
+                      value={role}
+                      onChange={(e) => setRole(e.target.value as Role)}
+                    >
+                      {ROLE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {selectedRoleHint && <p className={styles.roleHint}>{selectedRoleHint}</p>}
+              </>
+            )}
+
             <label className={styles.field}>
               <span className={styles.label}>Work email</span>
               <input
@@ -132,10 +269,13 @@ export function LoginPage() {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
-                  autoComplete="current-password"
+                  minLength={mode === 'signup' ? 8 : 1}
+                  autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
+                  placeholder={
+                    mode === 'signin' ? 'Enter your password' : 'Minimum 8 characters'
+                  }
                   className={`${styles.input} ${styles.passwordInput}`}
                 />
                 <button
@@ -151,36 +291,53 @@ export function LoginPage() {
             </label>
 
             <Button type="submit" variant="primary" loading={submitting} className={styles.submitBtn}>
-              Sign in
+              {mode === 'signin' ? 'Sign in' : 'Create account'}
             </Button>
           </form>
 
           <div className={styles.demoSection}>
-            <div className={styles.demoTitle}>Demo Role Credentials</div>
-            <p className={styles.demoHint}>
-              Select any role below to fill its email and unique password.
-            </p>
-            <div className={styles.demoList}>
-              {DEMO_ACCOUNTS.map((acct) => (
-                <button
-                  key={acct.email}
-                  type="button"
-                  className={styles.demoRow}
-                  onClick={() => fillCredentials(acct.email, acct.password)}
-                >
-                  <div className={styles.demoRowTop}>
-                    <span className={styles.demoRole}>
-                      {acct.org} · {acct.role}
-                    </span>
-                    <span className={styles.demoEmail}>{acct.email}</span>
-                  </div>
-                  <div className={styles.demoRowPass}>
-                    <span className={styles.demoPassLabel}>Password:</span>{' '}
-                    <span className={styles.demoPassValue}>{acct.password}</span>
-                  </div>
-                </button>
-              ))}
+            <div className={styles.demoToggleRow}>
+              <span className={styles.demoToggleLabel}>Access using demo credentials</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showDemoAccounts}
+                aria-label="Access using demo credentials"
+                className={`${styles.toggleSwitch} ${showDemoAccounts ? styles.toggleSwitchOn : ''}`}
+                onClick={() => setShowDemoAccounts((prev) => !prev)}
+              >
+                <span className={styles.toggleThumb} />
+              </button>
             </div>
+
+            {showDemoAccounts && (
+              <div className={styles.demoListWrap}>
+                <p className={styles.demoHint}>
+                  Select any role below to fill its email and unique password.
+                </p>
+                <div className={styles.demoList}>
+                  {DEMO_ACCOUNTS.map((acct) => (
+                    <button
+                      key={acct.email}
+                      type="button"
+                      className={styles.demoRow}
+                      onClick={() => fillCredentials(acct.email, acct.password)}
+                    >
+                      <div className={styles.demoRowTop}>
+                        <span className={styles.demoRole}>
+                          {acct.org} · {acct.role}
+                        </span>
+                        <span className={styles.demoEmail}>{acct.email}</span>
+                      </div>
+                      <div className={styles.demoRowPass}>
+                        <span className={styles.demoPassLabel}>Password:</span>{' '}
+                        <span className={styles.demoPassValue}>{acct.password}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>
