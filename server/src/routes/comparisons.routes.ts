@@ -122,8 +122,18 @@ router.get(
           },
           orderBy: { createdAt: 'asc' },
           include: {
-            evidence: true,
-            latestReviewedBy: { select: { id: true, fullName: true, role: true } }
+            project: { select: { id: true, name: true, code: true } },
+            document: { select: { id: true, title: true } },
+            fromVersion: { select: { id: true, versionNumber: true, originalFilename: true } },
+            toVersion: { select: { id: true, versionNumber: true, originalFilename: true } },
+            evidence: { orderBy: { side: 'asc' } },
+            latestReviewedBy: { select: { id: true, fullName: true, role: true } },
+            decisions: {
+              orderBy: { createdAt: 'desc' },
+              include: {
+                reviewer: { select: { id: true, fullName: true, role: true } }
+              }
+            }
           }
         });
 
