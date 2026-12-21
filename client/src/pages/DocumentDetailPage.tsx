@@ -8,6 +8,7 @@ import {
   GitCompare,
   History,
   RefreshCw,
+  Trash2,
   Upload
 } from 'lucide-react';
 import { api, getApiErrorMessage } from '../api/client';
@@ -47,6 +48,8 @@ export function DocumentDetailPage() {
   const [toVersionId, setToVersionId] = useState('');
   const [previewVersion, setPreviewVersion] = useState<DocumentVersion | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<DocumentVersion | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const openTextPreview = async (version: DocumentVersion) => {
     if (!documentId) return;
@@ -78,6 +81,23 @@ export function DocumentDetailPage() {
       window.location.assign(res.data.downloadUrl);
     } catch (err) {
       showToast(getApiErrorMessage(err), 'error');
+    }
+  };
+
+  const handleDeleteVersion = async () => {
+    if (!documentId || !deleteTarget) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/documents/${documentId}/versions/${deleteTarget.id}`);
+      showToast(`Deleted Version v${deleteTarget.versionNumber}.`, 'success');
+      setDeleteTarget(null);
+      setFromVersionId('');
+      setToVersionId('');
+      await load();
+    } catch (err) {
+      showToast(getApiErrorMessage(err), 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -398,6 +418,18 @@ export function DocumentDetailPage() {
                             <Download size={13} />
                             Download
                           </Button>
+                          {isDesigner && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setDeleteTarget(v)}
+                              aria-label={`Delete version v${v.versionNumber}`}
+                              title={`Delete version v${v.versionNumber}`}
+                              style={{ color: 'var(--color-danger)' }}
+                            >
+                              <Trash2 size={14} />
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -499,6 +531,29 @@ export function DocumentDetailPage() {
             <div className={p.textPreview}>{previewVersion.extractedText || ''}</div>
           )
         )}
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        title={deleteTarget ? `Delete Version v${deleteTarget.versionNumber}?` : 'Delete Version'}
+        description={deleteTarget?.originalFilename}
+        onClose={() => !deleting && setDeleteTarget(null)}
+        footer={
+          <>
+            <Button variant="secondary" disabled={deleting} onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </Button>
+            <Button variant="danger" loading={deleting} onClick={handleDeleteVersion}>
+              Delete Version
+            </Button>
+          </>
+        }
+      >
+        <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)' }}>
+          This permanently removes Version v{deleteTarget?.versionNumber} and any unapproved AI
+          comparison runs referencing it. Versions with approved changes in the official feed
+          cannot be deleted.
+        </p>
       </Modal>
     </div>
   );

@@ -20,6 +20,7 @@ import {
 } from '../utils/fileSecurity';
 import {
   createSignedDownloadToken,
+  deletePrivateObjectQuietly,
   getPrivateObjectPathOrStreamUrl,
   putPrivateObject,
   verifySignedDownloadToken
@@ -443,6 +444,128 @@ router.get(
         if (err && !res.headersSent) {
           return next(Errors.notFound('Stored document file is unavailable'));
         }
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// Delete a document version (DESIGNER only; blocked if referenced by APPROVED changes)
+router.delete(
+  '/documents/:documentId/versions/:versionId',
+  requireRole(Role.DESIGNER),
+  validateParams(versionParamsSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const auth = getTenantContext(req);
+      const { documentId, versionId } = req.params;
+
+      const deleted = await withTenantDb(auth.organisationId, async (tx) => {
+        const version = await tx.documentVersion.findFirst({
+          where: {
+            id: versionId,
+            documentId,
+            organisationId: auth.organisationId
+          },
+          select: {
+            id: true,
+            versionNumber: true,
+            storageKey: true
+          }
+        });
+
+        if (!version) {
+          throw Errors.notFound('Document version not found');
+        }
+
+        const approvedRef = await tx.change.findFirst({
+          where: {
+            organisationId: auth.organisationId,
+            documentId,
+            status: 'APPROVED',
+            OR: [{ fromVersionId: versionId }, { toVersionId: versionId }]
+          },
+          select: { id: true }
+        });
+
+        if (approvedRef) {
+          throw Errors.conflict(
+            'Cannot delete a version that has approved changes in the official feed.'
+          );
+        }
+
+        const relatedChanges = await tx.change.findMany({
+          where: {
+            organisationId: auth.organisationId,
+            documentId,
+            OR: [{ fromVersionId: versionId }, { toVersionId: versionId }]
+          },
+          select: { id: true }
+        });
+        const changeIds = relatedChanges.map((c) => c.id);
+
+        if (changeIds.length > 0) {
+          await tx.notification.deleteMany({
+            where: { organisationId: auth.organisationId, changeId: { in: changeIds } }
+          });
+          await tx.reviewDecision.deleteMany({
+            where: { organisationId: auth.organisationId, changeId: { in: changeIds } }
+          });
+          await tx.changeEvidence.deleteMany({
+            where: { organisationId: auth.organisationId, changeId: { in: changeIds } }
+          });
+          await tx.change.deleteMany({
+            where: { organisationId: auth.organisationId, id: { in: changeIds } }
+          });
+        }
+
+        await tx.comparisonRun.deleteMany({
+          where: {
+            organisationId: auth.organisationId,
+            documentId,
+            OR: [{ fromVersionId: versionId }, { toVersionId: versionId }]
+          }
+        });
+
+        await tx.documentVersion.delete({
+          where: { id: versionId }
+        });
+
+        const remainingLatest = await tx.documentVersion.findFirst({
+          where: { organisationId: auth.organisationId, documentId },
+          orderBy: { versionNumber: 'desc' },
+          select: { versionNumber: true }
+        });
+        const currentVersionNumber = remainingLatest?.versionNumber ?? 0;
+
+        await tx.document.update({
+          where: { id: documentId },
+          data: { currentVersionNumber }
+        });
+
+        await recordAuditEvent(tx, {
+          organisationId: auth.organisationId,
+          actorUserId: auth.userId,
+          action: 'DOCUMENT_VERSION_DELETED',
+          resourceType: 'DOCUMENT_VERSION',
+          resourceId: versionId,
+          outcome: 'SUCCESS',
+          ipAddress: req.ip,
+          metadata: { documentId, versionNumber: version.versionNumber }
+        });
+
+        return { storageKey: version.storageKey, currentVersionNumber };
+      });
+
+      await deletePrivateObjectQuietly({
+        organisationId: auth.organisationId,
+        storageKey: deleted.storageKey
+      });
+
+      return res.json({
+        deletedVersionId: versionId,
+        currentVersionNumber: deleted.currentVersionNumber
       });
     } catch (err) {
       return next(err);

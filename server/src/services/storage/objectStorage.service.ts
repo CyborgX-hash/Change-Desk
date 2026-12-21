@@ -103,6 +103,23 @@ export async function getPrivateObjectPathOrStreamUrl(params: {
   throw Errors.notFound('Stored document object is unavailable');
 }
 
+export async function deletePrivateObjectQuietly(params: {
+  organisationId: string;
+  storageKey: string;
+}): Promise<void> {
+  if (env.STORAGE_DRIVER === 's3') {
+    return;
+  }
+  try {
+    const privatePath = resolvePrivateObjectPath(params.organisationId, params.storageKey);
+    if (fs.existsSync(privatePath)) {
+      fs.unlinkSync(privatePath);
+    }
+  } catch {
+    // Best-effort cleanup
+  }
+}
+
 export function createSignedDownloadToken(
   payload: Omit<SignedDownloadPayload, 'exp'>
 ): { token: string; expiresAt: string } {
