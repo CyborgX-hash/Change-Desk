@@ -4,6 +4,16 @@ All notable changes to **Project Change Desk** are recorded chronologically.
 
 ## [Unreleased]
 
+### Phases 3–7 — Complete Backend API, Security, AI & Workflows (2026-12-21)
+- Implemented `HttpOnly` cookie JWT authentication (`/api/auth/login`, `/logout`, `/me`) with PostgreSQL re-verification on every request.
+- Implemented centralized RBAC (`requireRole`) and strict multi-tenant scoping (`assertSameTenant`, `getTenantContext`).
+- Added Helmet, allowlisted CORS with credentials, global/auth/AI rate limiters, Zod validation, and centralized error handling.
+- Implemented secure document upload (`multer` 2.x, UUID storage keys, extension/MIME/magic-byte checks, 5 MB limit, `pdf-parse` extraction, path-traversal protection) and immutable versioning.
+- Implemented provider-abstracted `AIProvider` and `GrokProvider` supporting xAI Responses API (`/v1/responses` + `json_schema`) and `/v1/chat/completions`, with Zod output validation, deterministic evidence grounding, SHA-256 fingerprint deduplication, and safe error/retry handling (no PII sent to AI).
+- Implemented transactional review/approval workflow (`POST /api/changes/:changeId/review`) with race-safe conditional update, immutable `ReviewDecision` audit trail, and automatic department `Notification` creation on approval.
+- Implemented `/api/dashboard/summary`, `/api/projects`, `/api/settings`, and `/api/notifications` endpoints.
+- Verified clean `tsc --noEmit` across the entire server.
+
 ### Phase 1 & 2 — Scaffolding, Database Schema, Migrations & Seed (2026-12-21)
 - Added exact synthetic sample briefs in `sample-documents/` (Alpha Cedar Heights v1 & v2, Beta Maple Court v1).
 - Scaffolded `server/` (Express, TypeScript, Prisma, Zod, Multer 2.x, Vitest) and `client/` (React 18, Vite, TypeScript, CSS design tokens).

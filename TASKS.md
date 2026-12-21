@@ -25,37 +25,37 @@ Checklist tracking completed, ongoing, and pending tasks across all phases.
 - [x] Verify seed and push Phase 2
 
 ## Phase 3 — Authentication, RBAC & Multi-Tenancy
-- [ ] Implement password hashing (`bcryptjs`) and `HttpOnly` JWT cookie helpers
-- [ ] Implement `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
-- [ ] Implement `requireAuth`, `requireRole`, `validate`, rate limiters, `helmet`, `cors`
-- [ ] Implement centralized tenant-scoping utilities
-- [ ] Implement `projects`, `dashboard`, and `settings` endpoints
-- [ ] Commit and push Phase 3
+- [x] Implement password hashing (`bcryptjs`) and `HttpOnly` JWT cookie helpers
+- [x] Implement `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
+- [x] Implement `requireAuth`, `requireRole`, `validate`, rate limiters, `helmet`, `cors`
+- [x] Implement centralized tenant-scoping utilities
+- [x] Implement `projects`, `dashboard`, and `settings` endpoints
+- [x] Commit and push Phase 3
 
 ## Phase 4 — Document Upload & Version Management
-- [ ] Implement secure Multer upload config (UUID names, 5 MB limit, ext/MIME/magic bytes)
-- [ ] Implement safe text extraction for `.txt` and text-based `.pdf`
-- [ ] Implement document creation, version upload, version history, and safe download endpoints
-- [ ] Commit and push Phase 4
+- [x] Implement secure Multer upload config (UUID names, 5 MB limit, ext/MIME/magic bytes)
+- [x] Implement safe text extraction for `.txt` and text-based `.pdf`
+- [x] Implement document creation, version upload, version history, and safe download endpoints
+- [x] Commit and push Phase 4
 
 ## Phase 5 — Grok AI Integration
-- [ ] Define `AIProvider` interface and Zod schema for structured JSON response
-- [ ] Implement `GrokProvider` (xAI `/v1/responses` + `/v1/chat/completions` support)
-- [ ] Implement deterministic evidence grounding verification
-- [ ] Implement idempotent `ComparisonRun` & `Change` persistence with error handling and retry
-- [ ] Expose comparison trigger, list, and detail endpoints
-- [ ] Commit and push Phase 5
+- [x] Define `AIProvider` interface and Zod schema for structured JSON response
+- [x] Implement `GrokProvider` (xAI `/v1/responses` + `/v1/chat/completions` support)
+- [x] Implement deterministic evidence grounding verification
+- [x] Implement idempotent `ComparisonRun` & `Change` persistence with error handling and retry
+- [x] Expose comparison trigger, list, and detail endpoints
+- [x] Commit and push Phase 5
 
 ## Phase 6 — Review & Approval Workflow
-- [ ] Implement pending, approved, rejected, detail, and decision-history endpoints
-- [ ] Implement transactional `POST /api/changes/:id/review` (`REVIEWER` only)
-- [ ] Ensure Marketing/Sales feed is filtered to their department & approved changes only
-- [ ] Commit and push Phase 6
+- [x] Implement pending, approved, rejected, detail, and decision-history endpoints
+- [x] Implement transactional `POST /api/changes/:id/review` (`REVIEWER` only)
+- [x] Ensure Marketing/Sales feed is filtered to their department & approved changes only
+- [x] Commit and push Phase 6
 
 ## Phase 7 — Notifications
-- [ ] Generate department notifications atomically on approval
-- [ ] Implement list, unread-count, mark-read, and mark-all-read endpoints
-- [ ] Commit and push Phase 7
+- [x] Generate department notifications atomically on approval
+- [x] Implement list, unread-count, mark-read, and mark-all-read endpoints
+- [x] Commit and push Phase 7
 
 ## Phase 8 — Professional Enterprise Frontend UI
 - [ ] Build reusable UI component library & CSS design system
