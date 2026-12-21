@@ -2,7 +2,8 @@ import { Request, Response, NextFunction } from 'express';
 import { Role } from '@prisma/client';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
-import { prisma } from '../config/prisma';
+import { prisma, withTenantDb } from '../config/prisma';
+import { recordAuditEvent } from '../utils/audit';
 import { Errors } from '../utils/errors';
 
 interface JwtPayload {
@@ -84,11 +85,23 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
 }
 
 export function requireRole(...allowedRoles: Role[]) {
-  return (req: Request, _res: Response, next: NextFunction) => {
+  return async (req: Request, _res: Response, next: NextFunction) => {
     if (!req.auth) {
       return next(Errors.unauthorized());
     }
     if (!allowedRoles.includes(req.auth.role)) {
+      await withTenantDb(req.auth.organisationId, (tx) =>
+        recordAuditEvent(tx, {
+          organisationId: req.auth!.organisationId,
+          actorUserId: req.auth!.userId,
+          action: 'RBAC_DENIED',
+          resourceType: 'ROUTE',
+          resourceId: `${req.method} ${req.path}`,
+          outcome: 'DENIED',
+          ipAddress: req.ip,
+          metadata: { role: req.auth!.role, requiredRoles: allowedRoles.join(',') }
+        })
+      ).catch(() => {});
       return next(
         Errors.forbidden(
           `This action requires one of the following roles: ${allowedRoles.join(', ')}`

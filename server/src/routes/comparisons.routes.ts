@@ -45,9 +45,10 @@ router.post(
   }
 );
 
-// List comparison runs for a document
+// List comparison runs for a document (DESIGNER & REVIEWER only)
 router.get(
   '/documents/:documentId/comparisons',
+  requireRole(Role.DESIGNER, Role.REVIEWER),
   validateParams(documentIdParamSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -83,9 +84,10 @@ router.get(
   }
 );
 
-// Detailed comparison run (selective projection: omits large extractedText)
+// Detailed comparison run (DESIGNER & REVIEWER only; selective projection omits extractedText)
 router.get(
   '/comparisons/:comparisonId',
+  requireRole(Role.DESIGNER, Role.REVIEWER),
   validateParams(comparisonIdParamSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {

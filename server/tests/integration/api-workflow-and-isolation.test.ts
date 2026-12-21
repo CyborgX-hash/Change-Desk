@@ -361,30 +361,81 @@ describe('End-to-end document versioning, AI comparison, RBAC, review & notifica
     expect(pending.body.changes).toHaveLength(3);
   });
 
-  it('enforces RBAC: non-reviewers cannot approve, Marketing/Sales cannot upload or see pending', async () => {
+  it('enforces RBAC across all roles on the backend (Designer, Reviewer, Marketing, Sales)', async () => {
     const { agent: designer } = await loginAgent('designer@alpha.test');
+    const { agent: reviewer } = await loginAgent('reviewer@alpha.test');
     const { agent: marketing } = await loginAgent('marketing@alpha.test');
     const { agent: sales } = await loginAgent('sales@alpha.test');
 
-    // Designer cannot approve
+    // Designer cannot approve or reject
     const dApprove = await designer
       .post(`/api/changes/${facadeChangeIdBox.id}/review`)
       .send({ decision: 'APPROVED', comment: 'Trying self-approval' });
     expect(dApprove.status).toBe(403);
 
-    // Marketing cannot approve, cannot see pending, cannot upload
-    const mApprove = await marketing
-      .post(`/api/changes/${facadeChangeIdBox.id}/review`)
-      .send({ decision: 'APPROVED', comment: 'Trying approval' });
-    expect(mApprove.status).toBe(403);
+    // Reviewer cannot create projects, create docs, upload versions, delete versions, or trigger AI compare
+    expect(
+      (
+        await reviewer.post('/api/projects').send({
+          name: 'Reviewer Proj',
+          code: 'REV-PROJ'
+        })
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await reviewer.post(`/api/projects/${alphaProjectId}/documents`).send({
+          title: 'Reviewer Doc',
+          category: 'PROJECT_BRIEF'
+        })
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await reviewer
+          .post(`/api/documents/${alphaDocumentId}/versions`)
+          .attach('file', path.join(SAMPLE_DIR, 'alpha-cedar-heights-v1.txt'))
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await reviewer.delete(
+          `/api/documents/${alphaDocumentId}/versions/${alphaVersion1Id}`
+        )
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await reviewer
+          .post(`/api/documents/${alphaDocumentId}/compare`)
+          .send({ fromVersionId: alphaVersion1Id, toVersionId: alphaVersion2Id })
+      ).status
+    ).toBe(403);
 
-    const mPending = await marketing.get('/api/changes/pending');
-    expect(mPending.status).toBe(403);
-
-    const mUpload = await marketing
-      .post(`/api/documents/${alphaDocumentId}/versions`)
-      .attach('file', path.join(SAMPLE_DIR, 'alpha-cedar-heights-v1.txt'));
-    expect(mUpload.status).toBe(403);
+    // Marketing & Sales cannot approve, upload, create projects, or view pending/rejected/comparisons
+    for (const deptAgent of [marketing, sales]) {
+      expect(
+        (
+          await deptAgent
+            .post(`/api/changes/${facadeChangeIdBox.id}/review`)
+            .send({ decision: 'APPROVED', comment: 'Trying approval' })
+        ).status
+      ).toBe(403);
+      expect((await deptAgent.get('/api/changes/pending')).status).toBe(403);
+      expect((await deptAgent.get('/api/changes/rejected')).status).toBe(403);
+      expect((await deptAgent.get('/api/changes/decisions')).status).toBe(403);
+      expect((await deptAgent.get(`/api/comparisons/${alphaComparisonId}`)).status).toBe(403);
+      expect(
+        (await deptAgent.get(`/api/documents/${alphaDocumentId}/comparisons`)).status
+      ).toBe(403);
+      expect(
+        (
+          await deptAgent
+            .post(`/api/documents/${alphaDocumentId}/versions`)
+            .attach('file', path.join(SAMPLE_DIR, 'alpha-cedar-heights-v1.txt'))
+        ).status
+      ).toBe(403);
+    }
 
     // Unapproved changes are NOT visible in Marketing or Sales approved feeds
     const mFeed = await marketing.get('/api/changes/approved');
