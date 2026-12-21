@@ -4,15 +4,17 @@
 
 ## 1. Current Status
 
-- **Current Phase:** Phase 0 — Project planning and documentation
-- **Overall Status:** In Progress (initial setup)
+- **Current Phase:** Phase 2 completed — moving to Phase 3 (Auth, RBAC, Multi-Tenancy)
+- **Overall Status:** In Progress
 - **Last Updated:** 2026-12-21
-- **Latest Git Commit:** Not yet committed (initializing repository)
-- **Latest Push Status:** Pending initial commit
+- **Latest Git Commit:** Updating now (Phase 1 & 2)
+- **Latest Push Status:** Pending Phase 1 & 2 push
 
 ## 2. Completed Phases
 
-- None yet — Phase 0 documentation is being authored now.
+- Phase 0 — Planning & documentation (`30b8293`)
+- Phase 1 — Repository & client/server scaffolding (`sample-documents/`, `server/`, `client/`)
+- Phase 2 — Database design, Prisma migration (`20261221071908_init`), and idempotent seed script
 
 ## 3. Features Implemented
 

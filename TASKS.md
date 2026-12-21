@@ -9,20 +9,20 @@ Checklist tracking completed, ongoing, and pending tasks across all phases.
 - [x] Create `IMPLEMENTATION_PLAN.md`, `ARCHITECTURE.md`, `DATABASE_SCHEMA.md`, `API_DOCUMENTATION.md`
 - [x] Create `SECURITY.md`, `DECISIONS.md`, `TASKS.md`, `CHANGELOG.md`
 - [x] Create `.gitignore` and `.env.example`
-- [ ] Initialize Git, connect `origin`, commit and push Phase 0
+- [x] Initialize Git, connect `origin`, commit and push Phase 0
 
 ## Phase 1 — Repository & Application Setup
-- [ ] Create `sample-documents/` with exact synthetic TXT files (Alpha v1, Alpha v2, Beta v1)
-- [ ] Scaffold `server/` (Express + TypeScript + tsconfig + scripts + health endpoint + error middleware)
-- [ ] Scaffold `client/` (Vite + React 18 + TypeScript + React Router + Axios + design tokens)
-- [ ] Verify initial build/typecheck and push Phase 1
+- [x] Create `sample-documents/` with exact synthetic TXT files (Alpha v1, Alpha v2, Beta v1)
+- [x] Scaffold `server/` (Express + TypeScript + tsconfig + scripts + health endpoint + error middleware)
+- [x] Scaffold `client/` (Vite + React 18 + TypeScript + React Router + Axios + design tokens)
+- [x] Verify initial build/typecheck and push Phase 1
 
 ## Phase 2 — Database Design & Seed
-- [ ] Author `server/prisma/schema.prisma`
-- [ ] Create local PostgreSQL databases (`change_desk_dev`, `change_desk_test`)
-- [ ] Run Prisma migration and generate client
-- [ ] Implement idempotent `server/prisma/seed.ts` (Alpha, Beta, users, projects, docs, v1/v2 sample data)
-- [ ] Verify seed and push Phase 2
+- [x] Author `server/prisma/schema.prisma`
+- [x] Create local PostgreSQL databases (`change_desk_dev`, `change_desk_test`)
+- [x] Run Prisma migration and generate client
+- [x] Implement idempotent `server/prisma/seed.ts` (Alpha, Beta, users, projects, docs, v1/v2 sample data)
+- [x] Verify seed and push Phase 2
 
 ## Phase 3 — Authentication, RBAC & Multi-Tenancy
 - [ ] Implement password hashing (`bcryptjs`) and `HttpOnly` JWT cookie helpers

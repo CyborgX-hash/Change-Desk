@@ -1,0 +1,300 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  DESIGNER
+  REVIEWER
+  MARKETING
+  SALES
+}
+
+enum Department {
+  MARKETING
+  SALES
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum ComparisonStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum ImpactType {
+  EXPLICIT
+  INFERRED
+}
+
+enum ChangeStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum EvidenceSide {
+  OLD
+  NEW
+}
+
+enum DecisionType {
+  APPROVED
+  REJECTED
+}
+
+model Organisation {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String   @unique
+  description String?
+  settings    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  users            User[]
+  projects         Project[]
+  documents        Document[]
+  documentVersions DocumentVersion[]
+  comparisonRuns   ComparisonRun[]
+  changes          Change[]
+  changeEvidence   ChangeEvidence[]
+  reviewDecisions  ReviewDecision[]
+  notifications    Notification[]
+
+  @@map("organisations")
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  organisationId String   @map("organisation_id") @db.Uuid
+  email          String   @unique
+  passwordHash   String   @map("password_hash")
+  fullName       String   @map("full_name")
+  role           Role
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organisation      Organisation      @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  createdProjects   Project[]         @relation("ProjectCreator")
+  uploadedVersions  DocumentVersion[] @relation("VersionUploader")
+  comparisonRuns    ComparisonRun[]   @relation("ComparisonInitiator")
+  reviewedChanges   Change[]          @relation("LatestChangeReviewer")
+  reviewDecisions   ReviewDecision[]  @relation("DecisionReviewer")
+  notifications     Notification[]    @relation("NotificationRecipient")
+
+  @@index([organisationId, role])
+  @@map("users")
+}
+
+model Project {
+  id             String        @id @default(uuid()) @db.Uuid
+  organisationId String        @map("organisation_id") @db.Uuid
+  name           String
+  code           String
+  description    String?
+  location       String?
+  status         ProjectStatus @default(ACTIVE)
+  createdById    String        @map("created_by_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  organisation     Organisation      @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  createdBy        User              @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  documents        Document[]
+  documentVersions DocumentVersion[]
+  changes          Change[]
+
+  @@unique([organisationId, code])
+  @@index([organisationId, createdAt])
+  @@map("projects")
+}
+
+model Document {
+  id                   String   @id @default(uuid()) @db.Uuid
+  organisationId       String   @map("organisation_id") @db.Uuid
+  projectId            String   @map("project_id") @db.Uuid
+  title                String
+  description          String?
+  category             String   @default("PROJECT_BRIEF")
+  currentVersionNumber Int      @default(0) @map("current_version_number")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  organisation   Organisation      @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  project        Project           @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  versions       DocumentVersion[]
+  comparisonRuns ComparisonRun[]
+  changes        Change[]
+
+  @@index([organisationId, projectId])
+  @@map("documents")
+}
+
+model DocumentVersion {
+  id               String   @id @default(uuid()) @db.Uuid
+  organisationId   String   @map("organisation_id") @db.Uuid
+  documentId       String   @map("document_id") @db.Uuid
+  projectId        String   @map("project_id") @db.Uuid
+  versionNumber    Int      @map("version_number")
+  originalFilename String   @map("original_filename")
+  storageKey       String   @unique @map("storage_key")
+  mimeType         String   @map("mime_type")
+  fileSizeBytes    Int      @map("file_size_bytes")
+  sha256Hash       String   @map("sha256_hash")
+  extractedText    String   @map("extracted_text")
+  uploadedById     String   @map("uploaded_by_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  organisation    Organisation     @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  document        Document         @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  uploadedBy      User             @relation("VersionUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  comparisonsFrom ComparisonRun[]  @relation("FromVersion")
+  comparisonsTo   ComparisonRun[]  @relation("ToVersion")
+  changesFrom     Change[]         @relation("ChangeFromVersion")
+  changesTo       Change[]         @relation("ChangeToVersion")
+  evidenceItems   ChangeEvidence[]
+
+  @@unique([documentId, versionNumber])
+  @@index([organisationId, documentId, versionNumber])
+  @@map("document_versions")
+}
+
+model ComparisonRun {
+  id               String           @id @default(uuid()) @db.Uuid
+  organisationId   String           @map("organisation_id") @db.Uuid
+  documentId       String           @map("document_id") @db.Uuid
+  fromVersionId    String           @map("from_version_id") @db.Uuid
+  toVersionId      String           @map("to_version_id") @db.Uuid
+  status           ComparisonStatus @default(PENDING)
+  provider         String
+  model            String
+  unchangedItems   Json             @default("[]") @map("unchanged_items")
+  promptTokens     Int?             @map("prompt_tokens")
+  completionTokens Int?             @map("completion_tokens")
+  errorCode        String?          @map("error_code")
+  errorMessage     String?          @map("error_message")
+  attemptCount     Int              @default(1) @map("attempt_count")
+  initiatedById    String           @map("initiated_by_id") @db.Uuid
+  completedAt      DateTime?        @map("completed_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  organisation Organisation    @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  document     Document        @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  fromVersion  DocumentVersion @relation("FromVersion", fields: [fromVersionId], references: [id], onDelete: Restrict)
+  toVersion    DocumentVersion @relation("ToVersion", fields: [toVersionId], references: [id], onDelete: Restrict)
+  initiatedBy  User            @relation("ComparisonInitiator", fields: [initiatedById], references: [id], onDelete: Restrict)
+  changes      Change[]
+
+  @@index([organisationId, documentId, createdAt])
+  @@map("comparison_runs")
+}
+
+model Change {
+  id                     String       @id @default(uuid()) @db.Uuid
+  organisationId         String       @map("organisation_id") @db.Uuid
+  projectId              String       @map("project_id") @db.Uuid
+  documentId             String       @map("document_id") @db.Uuid
+  fromVersionId          String       @map("from_version_id") @db.Uuid
+  toVersionId            String       @map("to_version_id") @db.Uuid
+  comparisonRunId        String       @map("comparison_run_id") @db.Uuid
+  fingerprint            String
+  field                  String
+  oldValue               String       @map("old_value")
+  newValue               String       @map("new_value")
+  affectedDepartments    Department[] @map("affected_departments")
+  suggestedAction        String       @map("suggested_action")
+  confidence             Float
+  impactType             ImpactType   @map("impact_type")
+  evidenceVerified       Boolean      @default(true) @map("evidence_verified")
+  flaggedForManualReview Boolean      @default(false) @map("flagged_for_manual_review")
+  flagReason             String?      @map("flag_reason")
+  status                 ChangeStatus @default(PENDING_REVIEW)
+  latestReviewedById     String?      @map("latest_reviewed_by_id") @db.Uuid
+  latestReviewedAt       DateTime?    @map("latest_reviewed_at")
+  latestReviewComment    String?      @map("latest_review_comment")
+  createdAt              DateTime     @default(now()) @map("created_at")
+  updatedAt              DateTime     @updatedAt @map("updated_at")
+
+  organisation     Organisation     @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  project          Project          @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  document         Document         @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  fromVersion      DocumentVersion  @relation("ChangeFromVersion", fields: [fromVersionId], references: [id], onDelete: Restrict)
+  toVersion        DocumentVersion  @relation("ChangeToVersion", fields: [toVersionId], references: [id], onDelete: Restrict)
+  comparisonRun    ComparisonRun    @relation(fields: [comparisonRunId], references: [id], onDelete: Restrict)
+  latestReviewedBy User?            @relation("LatestChangeReviewer", fields: [latestReviewedById], references: [id], onDelete: SetNull)
+  evidence         ChangeEvidence[]
+  decisions        ReviewDecision[]
+  notifications    Notification[]
+
+  @@unique([documentId, fromVersionId, toVersionId, fingerprint])
+  @@index([organisationId, status, createdAt])
+  @@index([organisationId, projectId])
+  @@map("changes")
+}
+
+model ChangeEvidence {
+  id               String       @id @default(uuid()) @db.Uuid
+  organisationId   String       @map("organisation_id") @db.Uuid
+  changeId         String       @map("change_id") @db.Uuid
+  sourceVersionId  String       @map("source_version_id") @db.Uuid
+  side             EvidenceSide
+  quote            String
+  verifiedInSource Boolean      @map("verified_in_source")
+  createdAt        DateTime     @default(now()) @map("created_at")
+
+  organisation  Organisation    @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  change        Change          @relation(fields: [changeId], references: [id], onDelete: Cascade)
+  sourceVersion DocumentVersion @relation(fields: [sourceVersionId], references: [id], onDelete: Restrict)
+
+  @@index([organisationId, changeId])
+  @@map("change_evidence")
+}
+
+model ReviewDecision {
+  id             String       @id @default(uuid()) @db.Uuid
+  organisationId String       @map("organisation_id") @db.Uuid
+  changeId       String       @map("change_id") @db.Uuid
+  reviewerId     String       @map("reviewer_id") @db.Uuid
+  decision       DecisionType
+  comment        String
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  change       Change       @relation(fields: [changeId], references: [id], onDelete: Restrict)
+  reviewer     User         @relation("DecisionReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([organisationId, changeId, createdAt])
+  @@map("review_decisions")
+}
+
+model Notification {
+  id              String     @id @default(uuid()) @db.Uuid
+  organisationId  String     @map("organisation_id") @db.Uuid
+  recipientUserId String     @map("recipient_user_id") @db.Uuid
+  department      Department
+  changeId        String     @map("change_id") @db.Uuid
+  title           String
+  message         String
+  isRead          Boolean    @default(false) @map("is_read")
+  readAt          DateTime?  @map("read_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  recipient    User         @relation("NotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
+  change       Change       @relation(fields: [changeId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId, recipientUserId, isRead, createdAt])
+  @@map("notifications")
+}
