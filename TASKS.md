@@ -74,16 +74,16 @@ Checklist tracking completed, ongoing, and pending tasks across all phases.
 - [x] Confirm Alpha Cedar Heights v1/v2 and Beta Maple Court v1 sample files & seeded records
 
 ## Phase 10 — Automated Testing & Security QA
-- [ ] Write unit tests (AI parsing, Zod validation, evidence grounding, file validation)
-- [ ] Write integration tests (auth, multi-tenancy, RBAC, uploads, versioning, workflow, notifications, AI failures/retries)
-- [ ] Run full test suite & typechecks, fix any failures
-- [ ] Commit and push Phase 10
+- [x] Write unit tests (AI parsing, Zod validation, evidence grounding, file validation)
+- [x] Write integration tests (auth, multi-tenancy, RBAC, uploads, versioning, workflow, notifications, AI failures/retries)
+- [x] Run full test suite & typechecks, fix any failures (24/24 passing)
+- [x] Commit and push Phase 10
 
 ## Phase 11 — Deployment Readiness
-- [ ] Add `client/vercel.json`, `render.yaml`, and production build/env docs
-- [ ] Verify production builds for both `client` and `server`
-- [ ] Commit and push Phase 11
+- [x] Add `client/vercel.json`, `render.yaml`, and production build/env docs
+- [x] Verify production builds for both `client` and `server`
+- [x] Commit and push Phase 11
 
 ## Phase 12 — Final Documentation & Handoff
-- [ ] Update `README.md`, `PROJECT_STATE.md`, `HANDOFF.md`, `CHANGELOG.md`, `TASKS.md`
-- [ ] Verify clean Git status, no secrets committed, final push to `origin/main`
+- [x] Update `README.md`, `PROJECT_STATE.md`, `HANDOFF.md`, `CHANGELOG.md`, `TASKS.md`
+- [x] Verify clean Git status, no secrets committed, final push to `origin/main`

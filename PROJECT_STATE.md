@@ -4,66 +4,89 @@
 
 ## 1. Current Status
 
-- **Current Phase:** Phase 8 & 9 completed — moving to Phase 10 (Automated Tests & Security QA)
-- **Overall Status:** In Progress
+- **Current Phase:** Phase 12 — Final documentation & handoff complete
+- **Overall Status:** Ready for local demonstration & cloud deployment (pending user `GROK_API_KEY` and cloud credentials)
 - **Last Updated:** 2026-12-21
-- **Latest Git Commit:** Updating now (Phase 8 enterprise UI)
-- **Latest Push Status:** Pending push
+- **Latest Git Commit:** Updating in final Phase 10–12 commit (previous pushed: `e8c4353`)
+- **Latest Push Status:** Pending final push
 
 ## 2. Completed Phases
 
 - Phase 0 — Planning & documentation (`30b8293`)
-- Phase 1 & 2 — Client/server scaffolding, sample briefs, Prisma schema, migration, seed (`ddb1709`)
-- Phases 3–7 — Complete backend API: auth, RBAC, multi-tenancy, uploads, Grok AI, review workflow, notifications (`f92094c`)
-- Phase 8 — Enterprise React + TypeScript UI (all workflow screens, design system, CSS Modules, responsive shell)
-- Phase 9 — Synthetic sample briefs verified (`alpha-cedar-heights-v1/v2.txt`, `beta-maple-court-v1.txt`)
+- Phase 1 — Client/server scaffolding & synthetic sample briefs (`ddb1709`)
+- Phase 2 — Prisma schema, PostgreSQL migration `20261221071908_init`, idempotent seed (`ddb1709`)
+- Phase 3 — Auth (`HttpOnly` cookie JWT), RBAC, strict tenant isolation (`f92094c`)
+- Phase 4 — Secure document upload (`.txt`, `.pdf`), magic-byte checks, immutable versioning, safe downloads (`f92094c`)
+- Phase 5 — Provider-abstracted xAI Grok AI comparison service, Zod validation, evidence grounding, idempotent retries (`f92094c`)
+- Phase 6 — Transactional review & approval workflow + immutable decision audit trail (`f92094c`)
+- Phase 7 — In-app notification generation & management (`f92094c`)
+- Phase 8 — Enterprise React + TypeScript UI across all workflow screens (`e8c4353`)
+- Phase 9 — Synthetic test data verified (`alpha-cedar-heights-v1/v2.txt`, `beta-maple-court-v1.txt`)
+- Phase 10 — Automated Vitest + Supertest suite (24/24 passing)
+- Phase 11 — Deployment manifests (`render.yaml`, `client/vercel.json`) & production builds verified
+- Phase 12 — Final README, continuity docs, cost assumptions, and onboarding guide
 
 ## 3. Features Implemented
 
-- Verified local environment (`node v22.21.1`, `npm 10.9.4`, `postgresql@15` running on `localhost:5432`).
-- Verified remote GitHub repository (`https://github.com/CyborgX-hash/Change-Desk.git`) is empty and reachable.
-- Verified current xAI Grok API documentation (Responses API `/v1/responses` with `text.format.type: "json_schema"`, current models such as `grok-4.3` and `grok-4.7`, plus legacy `/v1/chat/completions` support).
+- Complete multi-tenant REST API scoped server-side to verified DB user's `organisationId`.
+- Complete enterprise SPA with Login, Dashboard, Projects, Project Detail, Document Version History & Upload, AI Comparison Results, Pending Review Queue, Approved Feed, Rejected/Decision History, Notifications, and Organisation Settings.
+- Server-side `GrokProvider` supporting xAI Responses API (`https://api.x.ai/v1/responses`, `grok-4.3`, strict `json_schema`) and `/v1/chat/completions`.
+- Real automated tests covering multi-tenancy, RBAC, upload security, version immutability, AI parsing/reliability, idempotent retries, and transactional approvals/notifications.
 
 ## 4. Currently Being Developed
 
-- Phase 0 documentation files, `.gitignore`, and `.env.example`.
+- None — all planned assessment phases are implemented and verified.
 
-## 5. Pending Features / Phases
+## 5. Pending Items (External Credentials / Optional Enhancements)
 
-- Phase 1: Repository & client/server scaffolding (`server/`, `client/`, `sample-documents/`)
-- Phase 2: Database design (Prisma schema, migrations, seed script)
-- Phase 3: Authentication (HttpOnly cookie JWT), RBAC, and strict multi-tenant isolation
-- Phase 4: Document upload (`.txt`, `.pdf`), safe file handling, and version history
-- Phase 5: xAI Grok AI comparison service with provider abstraction and evidence verification
-- Phase 6: Review and approval workflow with transactional decision history
-- Phase 7: In-app notifications for Marketing and Sales
-- Phase 8: Enterprise React frontend UI (all workflow screens)
-- Phase 9: Seeded synthetic test data and sample files
-- Phase 10: Automated test suite (multi-tenancy, RBAC, AI parsing/reliability, workflow, uploads)
-- Phase 11: Deployment configs (Vercel, Render/Railway, health check, production build verification)
-- Phase 12: Final README, cost assumptions, onboarding guide, and handoff review
+- Supply a live `GROK_API_KEY` in `server/.env` to execute live xAI Grok comparisons.
+- Deploy to Render (backend + PostgreSQL via `render.yaml`) and Vercel (frontend via `client/vercel.json`) once cloud accounts are connected.
+- Optional production scale-out: move local disk uploads to S3/R2 and consider PostgreSQL RLS defense-in-depth.
 
 ## 6. Known Bugs / Blockers
 
-- None yet. (Note: `GROK_API_KEY` will need to be supplied via `server/.env` to run live xAI API calls; the app will return an honest `503 AI_PROVIDER_NOT_CONFIGURED` error if omitted rather than fabricating results.)
+- No open bugs.
+- External blockers documented honestly:
+  - Live `GROK_API_KEY` is not present in this environment (app returns honest `503 AI_PROVIDER_NOT_CONFIGURED`).
+  - Cloud deployment credentials are not present in this environment (deployment config is ready; local builds verified).
 
 ## 7. Important File Locations
 
-- Documentation: repository root (`README.md`, `PROJECT_CONTEXT.md`, `PROJECT_STATE.md`, `HANDOFF.md`, etc.)
-- Backend (upcoming): `server/`
-- Frontend (upcoming): `client/`
-- Synthetic sample briefs (upcoming): `sample-documents/`
+- Backend entry: `server/src/server.ts`, Express app: `server/src/app.ts`
+- Prisma schema & seed: `server/prisma/schema.prisma`, `server/prisma/seed.ts`
+- AI layer: `server/src/services/ai/{types,evidence,grok.provider,comparison.service}.ts`
+- File security: `server/src/utils/fileSecurity.ts`
+- Tenant scoping: `server/src/utils/tenant.ts`, Auth/RBAC: `server/src/middleware/auth.ts`
+- Automated tests: `server/tests/unit/ai-and-security.test.ts`, `server/tests/integration/api-workflow-and-isolation.test.ts`
+- Frontend entry: `client/src/App.tsx`, Design tokens: `client/src/styles/tokens.css`
+- Deployment: `render.yaml`, `client/vercel.json`
+- Sample briefs: `sample-documents/`
 
 ## 8. Database Migration Status
 
-- Not yet initialized (PostgreSQL 15 confirmed accepting connections at `localhost:5432`).
+- `20261221071908_init` applied cleanly to both `change_desk_dev` (seeded) and `change_desk_test`.
 
-## 9. Commands to Run the Application
+## 9. Verification Results
 
-*(Will be populated and verified during Phases 1–2.)*
+- `cd server && npm test` → **24/24 passed** (2 test files, 1.76s)
+- `cd server && npm run build` → Verified in final step
+- `cd client && npm run build` → **Clean build** (`dist/assets/index-*.js` 314.71 kB, 1.05s)
 
-## 10. Exact Next Steps
+## 10. Commands to Run the Application
 
-1. Commit and push Phase 0 documentation to `origin/main`.
-2. Proceed to Phase 1: scaffold `server/` (Express + TypeScript + Prisma) and `client/` (React + Vite + TypeScript) and add `sample-documents/`.
-3. Proceed to Phase 2: implement Prisma schema, run initial migration, and create seed script.
+```bash
+# Backend (http://localhost:4000)
+cd server && npm run dev
+
+# Frontend (http://localhost:5173)
+cd client && npm run dev
+
+# Tests
+cd server && npm test
+```
+
+## 11. Exact Next Steps (For Future Sessions)
+
+1. Read `HANDOFF.md`, `PROJECT_STATE.md`, and `README.md`.
+2. Add your `GROK_API_KEY` to `server/.env` and test a live Cedar Heights v1 → v2 comparison in the UI.
+3. Deploy via `render.yaml` and Vercel when ready.

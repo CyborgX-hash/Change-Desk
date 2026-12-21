@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: change-desk-api
+    runtime: node
+    rootDir: server
+    plan: starter
+    buildCommand: npm ci && npx prisma generate && npm run build
+    startCommand: npx prisma migrate deploy && npm run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: DATABASE_URL
+        fromDatabase:
+          name: change-desk-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      - key: COOKIE_NAME
+        value: cd_session
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAME_SITE
+        value: none
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: UPLOAD_DIR
+        value: ./storage/uploads
+      - key: MAX_FILE_SIZE_MB
+        value: 5
+      - key: GROK_API_KEY
+        sync: false
+      - key: GROK_API_URL
+        value: https://api.x.ai/v1/responses
+      - key: GROK_MODEL
+        value: grok-4.3
+      - key: GROK_TIMEOUT_MS
+        value: 45000
+
+databases:
+  - name: change-desk-db
+    plan: starter
+    databaseName: change_desk
+    user: change_desk_user

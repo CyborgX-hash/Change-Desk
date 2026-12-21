@@ -4,6 +4,13 @@ All notable changes to **Project Change Desk** are recorded chronologically.
 
 ## [Unreleased]
 
+### Phases 10–12 — Tests, Deployment Configs & Final Documentation (2026-12-21)
+- Added `server/tests/unit/ai-and-security.test.ts` (15 unit tests covering AI JSON parsing, Zod validation, evidence grounding, fingerprinting, `GrokProvider`, and file security).
+- Added `server/tests/integration/api-workflow-and-isolation.test.ts` (9 end-to-end tests against real PostgreSQL covering auth, uploads, versioning, AI failure resilience, idempotent retries, RBAC, transactional approval/rejection, department notifications, and Beta-vs-Alpha isolation).
+- Verified **24/24 tests passing**.
+- Added `render.yaml` and `client/vercel.json` deployment blueprints and verified production builds.
+- Finalized `README.md`, `PROJECT_STATE.md`, `HANDOFF.md`, and `TASKS.md` (including onboarding guide and xAI cost assumptions).
+
 ### Phase 8 & 9 — Enterprise React Frontend UI (2026-12-21)
 - Built restrained enterprise design system (`tokens.css`, `global.css`, `pages.module.css`) and reusable components (`Button`, `Badge`, `StatusBadge`, `DepartmentBadge`, `Card`, `Modal`, `Toast`, `ChangeCard`, `PageHeader`, `EmptyState`, `ErrorBanner`, `LoadingState`).
 - Built `AppShell` with dark slate sidebar, org badge, role indicator, notification dropdown, user menu, and responsive mobile drawer.
