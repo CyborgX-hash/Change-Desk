@@ -112,7 +112,7 @@
 
 .formCard {
   width: 100%;
-  max-width: 420px;
+  max-width: 450px;
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
@@ -163,12 +163,45 @@
 }
 
 .input {
+  width: 100%;
   height: 38px;
   padding: 0 12px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
   background: var(--color-bg-surface);
+}
+
+.passwordWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.passwordInput {
+  padding-right: 40px;
+}
+
+.eyeBtn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.eyeBtn:hover {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-primary);
 }
 
 .input:focus {
@@ -212,39 +245,60 @@
   color: var(--color-text-secondary);
 }
 
-.demoGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.demoList {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
 }
 
-.demoChip {
+.demoRow {
+  width: 100%;
   text-align: left;
-  padding: 7px 9px;
+  padding: 8px 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-bg-app);
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 3px;
   transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 
-.demoChip:hover {
+.demoRow:hover {
   border-color: var(--color-primary);
   background: var(--color-primary-light);
 }
 
-.demoChipTop {
+.demoRowTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.demoRole {
   font-size: 11.5px;
   font-weight: 600;
   color: var(--color-text-primary);
 }
 
-.demoChipEmail {
+.demoEmail {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+
+.demoRowPass {
+  font-size: 11px;
   color: var(--color-text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.demoPassLabel {
+  color: var(--color-text-subtle);
+}
+
+.demoPassValue {
+  font-family: var(--font-mono);
+  color: var(--color-primary);
+  font-weight: 500;
 }

@@ -9,9 +9,58 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const prisma = new PrismaClient();
 
-const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || 'ChangeDesk!2026';
 const SAMPLE_DIR = path.resolve(__dirname, '../../sample-documents');
 const UPLOAD_DIR = path.resolve(__dirname, '..', process.env.UPLOAD_DIR || './storage/uploads');
+
+const DEMO_USERS: Array<{
+  org: 'alpha' | 'beta';
+  email: string;
+  fullName: string;
+  role: Role;
+  passwordEnvKey: string;
+  defaultDevPassword: string;
+}> = [
+  {
+    org: 'alpha',
+    email: 'designer@alpha.demo',
+    fullName: 'Alpha Designer',
+    role: Role.DESIGNER,
+    passwordEnvKey: 'SEED_ALPHA_DESIGNER_PASSWORD',
+    defaultDevPassword: 'AlphaDesign#2026'
+  },
+  {
+    org: 'alpha',
+    email: 'reviewer@alpha.demo',
+    fullName: 'Alpha Reviewer',
+    role: Role.REVIEWER,
+    passwordEnvKey: 'SEED_ALPHA_REVIEWER_PASSWORD',
+    defaultDevPassword: 'AlphaReview#2026'
+  },
+  {
+    org: 'alpha',
+    email: 'marketing@alpha.demo',
+    fullName: 'Alpha Marketing',
+    role: Role.MARKETING,
+    passwordEnvKey: 'SEED_ALPHA_MARKETING_PASSWORD',
+    defaultDevPassword: 'AlphaMarket#2026'
+  },
+  {
+    org: 'alpha',
+    email: 'sales@alpha.demo',
+    fullName: 'Alpha Sales',
+    role: Role.SALES,
+    passwordEnvKey: 'SEED_ALPHA_SALES_PASSWORD',
+    defaultDevPassword: 'AlphaSales#2026'
+  },
+  {
+    org: 'beta',
+    email: 'reviewer@beta.demo',
+    fullName: 'Beta Reviewer',
+    role: Role.REVIEWER,
+    passwordEnvKey: 'SEED_BETA_REVIEWER_PASSWORD',
+    defaultDevPassword: 'BetaReview#2026'
+  }
+];
 
 function ensureStoredSample(filename: string, storageKey: string) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -41,6 +90,7 @@ async function upsertUser(params: {
       fullName: params.fullName,
       role: params.role,
       organisationId: params.organisationId,
+      passwordHash: params.passwordHash,
       isActive: true
     },
     create: {
@@ -55,11 +105,16 @@ async function upsertUser(params: {
 }
 
 async function main() {
-  if (process.env.NODE_ENV === 'production' && !process.env.SEED_DEMO_PASSWORD) {
-    throw new Error('SEED_DEMO_PASSWORD must be explicitly set when seeding in production.');
+  if (process.env.NODE_ENV === 'production') {
+    const missing = DEMO_USERS.filter((u) => !process.env[u.passwordEnvKey]);
+    if (missing.length > 0) {
+      throw new Error(
+        `Missing explicit password env vars in production: ${missing
+          .map((u) => u.passwordEnvKey)
+          .join(', ')}`
+      );
+    }
   }
-
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
 
   // 1. Organisations
   const alphaOrg = await prisma.organisation.upsert({
@@ -92,46 +147,25 @@ async function main() {
     }
   });
 
-  // 2. Users — Organisation Alpha
-  const alphaDesigner = await upsertUser({
-    organisationId: alphaOrg.id,
-    email: 'designer@alpha.demo',
-    fullName: 'Alpha Designer',
-    role: Role.DESIGNER,
-    passwordHash
-  });
-  await upsertUser({
-    organisationId: alphaOrg.id,
-    email: 'reviewer@alpha.demo',
-    fullName: 'Alpha Reviewer',
-    role: Role.REVIEWER,
-    passwordHash
-  });
-  await upsertUser({
-    organisationId: alphaOrg.id,
-    email: 'marketing@alpha.demo',
-    fullName: 'Alpha Marketing',
-    role: Role.MARKETING,
-    passwordHash
-  });
-  await upsertUser({
-    organisationId: alphaOrg.id,
-    email: 'sales@alpha.demo',
-    fullName: 'Alpha Sales',
-    role: Role.SALES,
-    passwordHash
-  });
+  // 2. Users with distinct password per role
+  const createdUsers: Record<string, { id: string }> = {};
+  for (const userDef of DEMO_USERS) {
+    const plainPassword = process.env[userDef.passwordEnvKey] || userDef.defaultDevPassword;
+    const passwordHash = await bcrypt.hash(plainPassword, 12);
+    const orgId = userDef.org === 'alpha' ? alphaOrg.id : betaOrg.id;
+    createdUsers[userDef.email] = await upsertUser({
+      organisationId: orgId,
+      email: userDef.email,
+      fullName: userDef.fullName,
+      role: userDef.role,
+      passwordHash
+    });
+  }
 
-  // 3. Users — Organisation Beta
-  const betaReviewer = await upsertUser({
-    organisationId: betaOrg.id,
-    email: 'reviewer@beta.demo',
-    fullName: 'Beta Reviewer',
-    role: Role.REVIEWER,
-    passwordHash
-  });
+  const alphaDesigner = createdUsers['designer@alpha.demo'];
+  const betaReviewer = createdUsers['reviewer@beta.demo'];
 
-  // 4. Organisation Alpha — Project Cedar Heights & Document Version 1
+  // 3. Organisation Alpha — Project Cedar Heights & Document Version 1
   const cedarProject = await prisma.project.upsert({
     where: {
       organisationId_code: {
@@ -210,7 +244,7 @@ async function main() {
     }
   }
 
-  // 5. Organisation Beta — Project Maple Court & Document Version 1
+  // 4. Organisation Beta — Project Maple Court & Document Version 1
   const mapleProject = await prisma.project.upsert({
     where: {
       organisationId_code: {
@@ -283,11 +317,10 @@ async function main() {
     });
   }
 
-  console.log('Seed completed successfully:');
-  console.log('  Organisation Alpha -> Cedar Heights (v1 seeded)');
-  console.log('    Users: designer@alpha.demo, reviewer@alpha.demo, marketing@alpha.demo, sales@alpha.demo');
-  console.log('  Organisation Beta  -> Maple Court (v1 seeded)');
-  console.log('    Users: reviewer@beta.demo');
+  console.log('Seed completed successfully with unique per-role passwords:');
+  for (const userDef of DEMO_USERS) {
+    console.log(`  [${userDef.org.toUpperCase()} · ${userDef.role}] ${userDef.email}`);
+  }
 }
 
 main()

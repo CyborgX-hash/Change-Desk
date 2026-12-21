@@ -1,17 +1,25 @@
 import { FormEvent, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { FileDiff, ShieldCheck, GitCompare, CheckCircle2, Lock } from 'lucide-react';
+import {
+  FileDiff,
+  ShieldCheck,
+  GitCompare,
+  CheckCircle2,
+  Lock,
+  Eye,
+  EyeOff
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getApiErrorMessage } from '../api/client';
 import { Button } from '../components/ui';
 import styles from './LoginPage.module.css';
 
 const DEMO_ACCOUNTS = [
-  { org: 'Alpha', role: 'Designer', email: 'designer@alpha.demo' },
-  { org: 'Alpha', role: 'Reviewer', email: 'reviewer@alpha.demo' },
-  { org: 'Alpha', role: 'Marketing', email: 'marketing@alpha.demo' },
-  { org: 'Alpha', role: 'Sales', email: 'sales@alpha.demo' },
-  { org: 'Beta', role: 'Reviewer', email: 'reviewer@beta.demo' }
+  { org: 'Alpha', role: 'Designer', email: 'designer@alpha.demo', password: 'AlphaDesign#2026' },
+  { org: 'Alpha', role: 'Reviewer', email: 'reviewer@alpha.demo', password: 'AlphaReview#2026' },
+  { org: 'Alpha', role: 'Marketing', email: 'marketing@alpha.demo', password: 'AlphaMarket#2026' },
+  { org: 'Alpha', role: 'Sales', email: 'sales@alpha.demo', password: 'AlphaSales#2026' },
+  { org: 'Beta', role: 'Reviewer', email: 'reviewer@beta.demo', password: 'BetaReview#2026' }
 ];
 
 export function LoginPage() {
@@ -19,6 +27,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,6 +47,12 @@ export function LoginPage() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const fillCredentials = (acctEmail: string, acctPassword: string) => {
+    setEmail(acctEmail);
+    setPassword(acctPassword);
+    setError(null);
   };
 
   return (
@@ -113,15 +128,26 @@ export function LoginPage() {
 
             <label className={styles.field}>
               <span className={styles.label}>Password</span>
-              <input
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                className={styles.input}
-              />
+              <div className={styles.passwordWrap}>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className={`${styles.input} ${styles.passwordInput}`}
+                />
+                <button
+                  type="button"
+                  className={styles.eyeBtn}
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </label>
 
             <Button type="submit" variant="primary" loading={submitting} className={styles.submitBtn}>
@@ -130,23 +156,28 @@ export function LoginPage() {
           </form>
 
           <div className={styles.demoSection}>
-            <div className={styles.demoTitle}>Seeded local evaluation accounts</div>
+            <div className={styles.demoTitle}>Demo Role Credentials</div>
             <p className={styles.demoHint}>
-              Click an account to populate its email. Enter the local password configured in{' '}
-              <code>SEED_DEMO_PASSWORD</code> (default documented in <code>README.md</code>).
+              Select any role below to fill its email and unique password.
             </p>
-            <div className={styles.demoGrid}>
+            <div className={styles.demoList}>
               {DEMO_ACCOUNTS.map((acct) => (
                 <button
                   key={acct.email}
                   type="button"
-                  className={styles.demoChip}
-                  onClick={() => setEmail(acct.email)}
+                  className={styles.demoRow}
+                  onClick={() => fillCredentials(acct.email, acct.password)}
                 >
-                  <span className={styles.demoChipTop}>
-                    {acct.org} · {acct.role}
-                  </span>
-                  <span className={styles.demoChipEmail}>{acct.email}</span>
+                  <div className={styles.demoRowTop}>
+                    <span className={styles.demoRole}>
+                      {acct.org} · {acct.role}
+                    </span>
+                    <span className={styles.demoEmail}>{acct.email}</span>
+                  </div>
+                  <div className={styles.demoRowPass}>
+                    <span className={styles.demoPassLabel}>Password:</span>{' '}
+                    <span className={styles.demoPassValue}>{acct.password}</span>
+                  </div>
                 </button>
               ))}
             </div>
