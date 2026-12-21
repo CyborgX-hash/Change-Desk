@@ -53,8 +53,14 @@ export async function withTenantDb<T>(
   if (!organisationId) {
     throw new Error('Missing organisationId for tenant database transaction');
   }
-  return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT set_config('app.current_organisation_id', ${organisationId}, true)`;
-    return fn(tx);
-  });
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.current_organisation_id', ${organisationId}, true)`;
+      return fn(tx);
+    },
+    {
+      maxWait: 10000,
+      timeout: 15000
+    }
+  );
 }
