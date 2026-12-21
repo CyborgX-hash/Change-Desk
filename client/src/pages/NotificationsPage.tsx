@@ -20,7 +20,7 @@ import p from '../styles/pages.module.css';
 
 export function NotificationsPage() {
   const { showToast } = useToast();
-  const { refreshNotifications } = useNotifications();
+  const { setUnreadCount, markAsRead, markAllAsRead } = useNotifications();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -30,16 +30,18 @@ export function NotificationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get<{ notifications: NotificationItem[] }>('/notifications', {
-        params: unreadOnly ? { unreadOnly: true } : undefined
-      });
+      const res = await api.get<{ notifications: NotificationItem[]; unreadCount: number }>(
+        '/notifications',
+        { params: unreadOnly ? { unreadOnly: true } : undefined }
+      );
       setItems(res.data.notifications);
+      setUnreadCount(res.data.unreadCount);
     } catch (err) {
       setError(getApiErrorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [unreadOnly]);
+  }, [unreadOnly, setUnreadCount]);
 
   useEffect(() => {
     load();
@@ -47,9 +49,8 @@ export function NotificationsPage() {
 
   const handleMarkRead = async (id: string) => {
     try {
-      await api.patch(`/notifications/${id}/read`);
+      await markAsRead(id);
       await load();
-      await refreshNotifications();
     } catch (err) {
       showToast(getApiErrorMessage(err), 'error');
     }
@@ -57,10 +58,9 @@ export function NotificationsPage() {
 
   const handleMarkAll = async () => {
     try {
-      await api.post('/notifications/read-all');
+      await markAllAsRead();
       showToast('All notifications marked as read.', 'success');
       await load();
-      await refreshNotifications();
     } catch (err) {
       showToast(getApiErrorMessage(err), 'error');
     }
@@ -124,7 +124,15 @@ export function NotificationsPage() {
                     </p>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
                       <span className={p.itemMeta}>{formatDateTime(n.createdAt)}</span>
-                      <Link to="/approved" className={p.sectionLink}>
+                      <Link
+                        to="/approved"
+                        className={p.sectionLink}
+                        onClick={() => {
+                          if (!n.isRead) {
+                            markAsRead(n.id).catch(() => {});
+                          }
+                        }}
+                      >
                         View approved feed
                       </Link>
                     </div>

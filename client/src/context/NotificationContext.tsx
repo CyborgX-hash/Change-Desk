@@ -6,6 +6,7 @@ import { useAuth } from './AuthContext';
 interface NotificationContextValue {
   unreadCount: number;
   recent: NotificationItem[];
+  setUnreadCount: (count: number) => void;
   refreshNotifications: () => Promise<void>;
   markAsRead: (id: string) => Promise<void>;
   markAllAsRead: () => Promise<void>;
@@ -44,6 +45,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   const markAsRead = useCallback(
     async (id: string) => {
+      // Optimistically decrement unread count & update recent list immediately
+      setRecent((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, isRead: true } : item))
+      );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
       await api.patch(`/notifications/${id}/read`);
       await refreshNotifications();
     },
@@ -51,13 +57,22 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   );
 
   const markAllAsRead = useCallback(async () => {
+    setRecent((prev) => prev.map((item) => ({ ...item, isRead: true })));
+    setUnreadCount(0);
     await api.post('/notifications/read-all');
     await refreshNotifications();
   }, [refreshNotifications]);
 
   return (
     <NotificationContext.Provider
-      value={{ unreadCount, recent, refreshNotifications, markAsRead, markAllAsRead }}
+      value={{
+        unreadCount,
+        recent,
+        setUnreadCount,
+        refreshNotifications,
+        markAsRead,
+        markAllAsRead
+      }}
     >
       {children}
     </NotificationContext.Provider>
