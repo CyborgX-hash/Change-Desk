@@ -21,11 +21,23 @@ interface AuthLookupRow {
   organisation_slug: string;
 }
 
-export function signSessionToken(userId: string): string {
-  return jwt.sign({ sub: userId }, env.JWT_SECRET, {
-    algorithm: 'HS256',
-    expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn']
-  });
+export function signSessionToken(params: {
+  userId: string;
+  role: Role;
+  organisationId: string;
+}): string {
+  return jwt.sign(
+    {
+      sub: params.userId,
+      role: params.role,
+      organisationId: params.organisationId
+    },
+    env.JWT_SECRET,
+    {
+      algorithm: 'HS256',
+      expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn']
+    }
+  );
 }
 
 export function getSessionCookieOptions() {
@@ -40,7 +52,10 @@ export function getSessionCookieOptions() {
 
 export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   try {
-    const token = req.cookies?.[env.COOKIE_NAME];
+    const bearer = req.headers.authorization?.startsWith('Bearer ')
+      ? req.headers.authorization.slice(7).trim()
+      : undefined;
+    const token = req.cookies?.[env.COOKIE_NAME] || bearer;
     if (!token || typeof token !== 'string') {
       return next(Errors.unauthorized('Please sign in to access this resource'));
     }

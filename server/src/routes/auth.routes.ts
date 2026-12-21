@@ -107,7 +107,11 @@ router.post(
         })
       );
 
-      const token = signSessionToken(user.id);
+      const token = signSessionToken({
+        userId: user.id,
+        role: user.role,
+        organisationId: user.organisation_id
+      });
       res.cookie(env.COOKIE_NAME, token, getSessionCookieOptions());
 
       return res.status(201).json({
@@ -177,7 +181,11 @@ router.post(
         })
       );
 
-      const token = signSessionToken(user.id);
+      const token = signSessionToken({
+        userId: user.id,
+        role: user.role,
+        organisationId: user.organisation_id
+      });
       res.cookie(env.COOKIE_NAME, token, getSessionCookieOptions());
 
       return res.json({
