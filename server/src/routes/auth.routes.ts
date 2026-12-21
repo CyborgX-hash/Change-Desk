@@ -115,6 +115,7 @@ router.post(
       res.cookie(env.COOKIE_NAME, token, getSessionCookieOptions());
 
       return res.status(201).json({
+        token,
         user: {
           id: user.id,
           email: user.email,
@@ -189,6 +190,7 @@ router.post(
       res.cookie(env.COOKIE_NAME, token, getSessionCookieOptions());
 
       return res.json({
+        token,
         user: {
           id: user.id,
           email: user.email,

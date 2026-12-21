@@ -18,12 +18,30 @@ export function resolveApiUrl(pathWithApiPrefix: string): string {
   return pathWithApiPrefix;
 }
 
+const AUTH_TOKEN_KEY = 'cd_auth_token';
+
+export function setAuthToken(token: string | null) {
+  if (token) {
+    sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+  } else {
+    sessionStorage.removeItem(AUTH_TOKEN_KEY);
+  }
+}
+
 export const api = axios.create({
   baseURL,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json'
   }
+});
+
+api.interceptors.request.use((config) => {
+  const token = sessionStorage.getItem(AUTH_TOKEN_KEY);
+  if (token && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
 });
 
 export function getApiErrorMessage(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
