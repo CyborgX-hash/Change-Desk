@@ -1,12 +1,26 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import { Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { prisma } from '../config/prisma';
+import { prisma, withTenantDb } from '../config/prisma';
 import { env } from '../config/env';
 import { Errors } from '../utils/errors';
 import { authLimiter } from '../middleware/rateLimit';
 import { validateBody } from '../middleware/validate';
 import { loginSchema } from '../validators/schemas';
 import { getSessionCookieOptions, requireAuth, signSessionToken } from '../middleware/auth';
+import { recordAuditEvent } from '../utils/audit';
+
+interface AuthEmailLookupRow {
+  id: string;
+  organisation_id: string;
+  email: string;
+  password_hash: string;
+  full_name: string;
+  role: Role;
+  is_active: boolean;
+  organisation_name: string;
+  organisation_slug: string;
+}
 
 const router = Router();
 
@@ -19,24 +33,44 @@ router.post(
       const email = req.body.email.toLowerCase();
       const { password } = req.body;
 
-      const user = await prisma.user.findUnique({
-        where: { email },
-        include: {
-          organisation: {
-            select: { id: true, name: true, slug: true }
-          }
-        }
-      });
+      const rows = await prisma.$queryRaw<AuthEmailLookupRow[]>`
+        SELECT id, organisation_id, email, password_hash, full_name, role, is_active, organisation_name, organisation_slug
+        FROM auth_lookup_user_by_email(${email})
+      `;
+      const user = rows[0];
 
       // Constant-ish generic error to avoid user enumeration
-      if (!user || !user.isActive) {
+      if (!user || !user.is_active) {
         return next(Errors.unauthorized('Invalid email or password'));
       }
 
-      const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+      const passwordMatches = await bcrypt.compare(password, user.password_hash);
       if (!passwordMatches) {
+        await withTenantDb(user.organisation_id, (tx) =>
+          recordAuditEvent(tx, {
+            organisationId: user.organisation_id,
+            actorUserId: user.id,
+            action: 'AUTH_LOGIN',
+            resourceType: 'USER',
+            resourceId: user.id,
+            outcome: 'FAILURE',
+            ipAddress: req.ip
+          })
+        );
         return next(Errors.unauthorized('Invalid email or password'));
       }
+
+      await withTenantDb(user.organisation_id, (tx) =>
+        recordAuditEvent(tx, {
+          organisationId: user.organisation_id,
+          actorUserId: user.id,
+          action: 'AUTH_LOGIN',
+          resourceType: 'USER',
+          resourceId: user.id,
+          outcome: 'SUCCESS',
+          ipAddress: req.ip
+        })
+      );
 
       const token = signSessionToken(user.id);
       res.cookie(env.COOKIE_NAME, token, getSessionCookieOptions());
@@ -45,9 +79,13 @@ router.post(
         user: {
           id: user.id,
           email: user.email,
-          fullName: user.fullName,
+          fullName: user.full_name,
           role: user.role,
-          organisation: user.organisation
+          organisation: {
+            id: user.organisation_id,
+            name: user.organisation_name,
+            slug: user.organisation_slug
+          }
         }
       });
     } catch (err) {

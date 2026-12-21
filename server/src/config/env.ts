@@ -26,7 +26,21 @@ const envSchema = z.object({
   GROK_API_KEY: z.string().optional().default(''),
   GROK_API_URL: z.string().url().default('https://api.x.ai/v1/responses'),
   GROK_MODEL: z.string().default('grok-4.3'),
-  GROK_TIMEOUT_MS: z.coerce.number().int().positive().default(45000)
+  GROK_TIMEOUT_MS: z.coerce.number().int().positive().default(45000),
+  DB_CONNECTION_LIMIT: z.coerce.number().int().min(2).max(50).default(10),
+  DB_POOL_TIMEOUT_SEC: z.coerce.number().int().min(2).max(60).default(10),
+  DB_SSL_REQUIRE: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
+  STORAGE_DRIVER: z.enum(['local-private', 's3']).default('local-private'),
+  SIGNED_URL_SECRET: z.string().min(16).optional(),
+  SIGNED_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(900).default(120),
+  S3_BUCKET: z.string().optional().default(''),
+  S3_REGION: z.string().optional().default('us-east-1'),
+  S3_ENDPOINT: z.string().optional().default(''),
+  S3_ACCESS_KEY_ID: z.string().optional().default(''),
+  S3_SECRET_ACCESS_KEY: z.string().optional().default('')
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -46,6 +60,8 @@ export const env = {
     .map((origin) => origin.trim())
     .filter(Boolean),
   uploadDirAbsolute: path.resolve(__dirname, '../..', raw.UPLOAD_DIR),
+  privateStorageDir: path.resolve(__dirname, '../..', raw.UPLOAD_DIR, '../private-objects'),
+  signedUrlSecret: raw.SIGNED_URL_SECRET || raw.JWT_SECRET,
   maxFileSizeBytes: Math.floor(raw.MAX_FILE_SIZE_MB * 1024 * 1024),
   aiConfigured: raw.GROK_API_KEY.trim().length > 0
 };

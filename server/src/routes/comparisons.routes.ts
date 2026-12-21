@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { Role } from '@prisma/client';
-import { prisma } from '../config/prisma';
+import { withTenantDb } from '../config/prisma';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { aiLimiter } from '../middleware/rateLimit';
 import { validateBody, validateParams } from '../middleware/validate';
@@ -52,21 +52,23 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const auth = getTenantContext(req);
-      const doc = await prisma.document.findUnique({
-        where: { id: req.params.documentId },
-        select: { id: true, organisationId: true }
-      });
-      assertSameTenant(doc, auth.organisationId, 'Document');
+      const comparisons = await withTenantDb(auth.organisationId, async (tx) => {
+        const doc = await tx.document.findFirst({
+          where: { id: req.params.documentId, organisationId: auth.organisationId },
+          select: { id: true, organisationId: true }
+        });
+        assertSameTenant(doc, auth.organisationId, 'Document');
 
-      const comparisons = await prisma.comparisonRun.findMany({
-        where: { organisationId: auth.organisationId, documentId: doc!.id },
-        orderBy: { createdAt: 'desc' },
-        include: {
-          fromVersion: { select: { id: true, versionNumber: true, originalFilename: true } },
-          toVersion: { select: { id: true, versionNumber: true, originalFilename: true } },
-          initiatedBy: { select: { id: true, fullName: true } },
-          _count: { select: { changes: true } }
-        }
+        return tx.comparisonRun.findMany({
+          where: { organisationId: auth.organisationId, documentId: doc!.id },
+          orderBy: { createdAt: 'desc' },
+          include: {
+            fromVersion: { select: { id: true, versionNumber: true, originalFilename: true } },
+            toVersion: { select: { id: true, versionNumber: true, originalFilename: true } },
+            initiatedBy: { select: { id: true, fullName: true } },
+            _count: { select: { changes: true } }
+          }
+        });
       });
 
       return res.json({
@@ -81,46 +83,54 @@ router.get(
   }
 );
 
-// Detailed comparison run with detected changes & evidence
+// Detailed comparison run (selective projection: omits large extractedText)
 router.get(
   '/comparisons/:comparisonId',
   validateParams(comparisonIdParamSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const auth = getTenantContext(req);
-      const comparison = await prisma.comparisonRun.findUnique({
-        where: { id: req.params.comparisonId },
-        include: {
-          document: {
-            select: {
-              id: true,
-              title: true,
-              project: { select: { id: true, name: true, code: true } }
-            }
+      const result = await withTenantDb(auth.organisationId, async (tx) => {
+        const comparison = await tx.comparisonRun.findFirst({
+          where: { id: req.params.comparisonId, organisationId: auth.organisationId },
+          include: {
+            document: {
+              select: {
+                id: true,
+                title: true,
+                project: { select: { id: true, name: true, code: true } }
+              }
+            },
+            fromVersion: {
+              select: { id: true, versionNumber: true, originalFilename: true }
+            },
+            toVersion: {
+              select: { id: true, versionNumber: true, originalFilename: true }
+            },
+            initiatedBy: { select: { id: true, fullName: true } }
+          }
+        });
+
+        const scoped = assertSameTenant(comparison, auth.organisationId, 'Comparison');
+
+        const changes = await tx.change.findMany({
+          where: {
+            organisationId: auth.organisationId,
+            documentId: scoped.documentId,
+            fromVersionId: scoped.fromVersionId,
+            toVersionId: scoped.toVersionId
           },
-          fromVersion: { select: { id: true, versionNumber: true, originalFilename: true, extractedText: true } },
-          toVersion: { select: { id: true, versionNumber: true, originalFilename: true, extractedText: true } },
-          initiatedBy: { select: { id: true, fullName: true } }
-        }
+          orderBy: { createdAt: 'asc' },
+          include: {
+            evidence: true,
+            latestReviewedBy: { select: { id: true, fullName: true, role: true } }
+          }
+        });
+
+        return { comparison: scoped, changes };
       });
 
-      const scoped = assertSameTenant(comparison, auth.organisationId, 'Comparison');
-
-      const changes = await prisma.change.findMany({
-        where: {
-          organisationId: auth.organisationId,
-          documentId: scoped.documentId,
-          fromVersionId: scoped.fromVersionId,
-          toVersionId: scoped.toVersionId
-        },
-        orderBy: { createdAt: 'asc' },
-        include: {
-          evidence: true,
-          latestReviewedBy: { select: { id: true, fullName: true, role: true } }
-        }
-      });
-
-      return res.json({ comparison: scoped, changes });
+      return res.json(result);
     } catch (err) {
       return next(err);
     }

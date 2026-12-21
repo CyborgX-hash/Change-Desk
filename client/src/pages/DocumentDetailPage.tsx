@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Upload
 } from 'lucide-react';
-import { api, getApiErrorMessage, getDownloadUrl } from '../api/client';
+import { api, getApiErrorMessage } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { DocumentDetail, DocumentVersion } from '../types';
@@ -46,6 +46,40 @@ export function DocumentDetailPage() {
   const [fromVersionId, setFromVersionId] = useState('');
   const [toVersionId, setToVersionId] = useState('');
   const [previewVersion, setPreviewVersion] = useState<DocumentVersion | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+
+  const openTextPreview = async (version: DocumentVersion) => {
+    if (!documentId) return;
+    if (version.extractedText) {
+      setPreviewVersion(version);
+      return;
+    }
+    setLoadingPreview(true);
+    setPreviewVersion(version);
+    try {
+      const res = await api.get<{ version: DocumentVersion }>(
+        `/documents/${documentId}/versions/${version.id}`
+      );
+      setPreviewVersion(res.data.version);
+    } catch (err) {
+      showToast(getApiErrorMessage(err), 'error');
+      setPreviewVersion(null);
+    } finally {
+      setLoadingPreview(false);
+    }
+  };
+
+  const handleSignedDownload = async (versionId: string) => {
+    if (!documentId) return;
+    try {
+      const res = await api.get<{ downloadUrl: string }>(
+        `/documents/${documentId}/versions/${versionId}/download-url`
+      );
+      window.location.assign(res.data.downloadUrl);
+    } catch (err) {
+      showToast(getApiErrorMessage(err), 'error');
+    }
+  };
 
   const load = useCallback(async () => {
     if (!documentId) return;
@@ -351,17 +385,19 @@ export function DocumentDetailPage() {
                           <Button
                             size="sm"
                             variant="secondary"
-                            onClick={() => setPreviewVersion(v)}
+                            onClick={() => openTextPreview(v)}
                           >
                             <Eye size={13} />
                             View text
                           </Button>
-                          <a href={getDownloadUrl(doc.id, v.id)}>
-                            <Button size="sm" variant="ghost">
-                              <Download size={13} />
-                              Download
-                            </Button>
-                          </a>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleSignedDownload(v.id)}
+                          >
+                            <Download size={13} />
+                            Download
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -457,7 +493,11 @@ export function DocumentDetailPage() {
         }
       >
         {previewVersion && (
-          <div className={p.textPreview}>{previewVersion.extractedText}</div>
+          loadingPreview && !previewVersion.extractedText ? (
+            <LoadingState label="Loading document text..." />
+          ) : (
+            <div className={p.textPreview}>{previewVersion.extractedText || ''}</div>
+          )
         )}
       </Modal>
     </div>

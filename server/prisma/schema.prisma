@@ -69,6 +69,7 @@ model Organisation {
   changeEvidence   ChangeEvidence[]
   reviewDecisions  ReviewDecision[]
   notifications    Notification[]
+  auditLogs        AuditLog[]
 
   @@map("organisations")
 }
@@ -84,14 +85,16 @@ model User {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
-  organisation      Organisation      @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  createdProjects   Project[]         @relation("ProjectCreator")
-  uploadedVersions  DocumentVersion[] @relation("VersionUploader")
-  comparisonRuns    ComparisonRun[]   @relation("ComparisonInitiator")
-  reviewedChanges   Change[]          @relation("LatestChangeReviewer")
-  reviewDecisions   ReviewDecision[]  @relation("DecisionReviewer")
-  notifications     Notification[]    @relation("NotificationRecipient")
+  organisation     Organisation      @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  createdProjects  Project[]         @relation("ProjectCreator")
+  uploadedVersions DocumentVersion[] @relation("VersionUploader")
+  comparisonRuns   ComparisonRun[]   @relation("ComparisonInitiator")
+  reviewedChanges  Change[]          @relation("LatestChangeReviewer")
+  reviewDecisions  ReviewDecision[]  @relation("DecisionReviewer")
+  notifications    Notification[]    @relation("NotificationRecipient")
+  auditLogs        AuditLog[]        @relation("AuditActor")
 
+  @@unique([organisationId, id])
   @@index([organisationId, role])
   @@map("users")
 }
@@ -109,13 +112,14 @@ model Project {
   updatedAt      DateTime      @updatedAt @map("updated_at")
 
   organisation     Organisation      @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  createdBy        User              @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy        User              @relation("ProjectCreator", fields: [organisationId, createdById], references: [organisationId, id], onDelete: Restrict)
   documents        Document[]
   documentVersions DocumentVersion[]
   changes          Change[]
 
+  @@unique([organisationId, id])
   @@unique([organisationId, code])
-  @@index([organisationId, createdAt])
+  @@index([organisationId, createdAt(sort: Desc), id])
   @@map("projects")
 }
 
@@ -131,12 +135,13 @@ model Document {
   updatedAt            DateTime @updatedAt @map("updated_at")
 
   organisation   Organisation      @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  project        Project           @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  project        Project           @relation(fields: [organisationId, projectId], references: [organisationId, id], onDelete: Restrict)
   versions       DocumentVersion[]
   comparisonRuns ComparisonRun[]
   changes        Change[]
 
-  @@index([organisationId, projectId])
+  @@unique([organisationId, id])
+  @@index([organisationId, projectId, createdAt(sort: Desc)])
   @@map("documents")
 }
 
@@ -156,17 +161,19 @@ model DocumentVersion {
   createdAt        DateTime @default(now()) @map("created_at")
 
   organisation    Organisation     @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  document        Document         @relation(fields: [documentId], references: [id], onDelete: Restrict)
-  project         Project          @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  uploadedBy      User             @relation("VersionUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  document        Document         @relation(fields: [organisationId, documentId], references: [organisationId, id], onDelete: Restrict)
+  project         Project          @relation(fields: [organisationId, projectId], references: [organisationId, id], onDelete: Restrict)
+  uploadedBy      User             @relation("VersionUploader", fields: [organisationId, uploadedById], references: [organisationId, id], onDelete: Restrict)
   comparisonsFrom ComparisonRun[]  @relation("FromVersion")
   comparisonsTo   ComparisonRun[]  @relation("ToVersion")
   changesFrom     Change[]         @relation("ChangeFromVersion")
   changesTo       Change[]         @relation("ChangeToVersion")
   evidenceItems   ChangeEvidence[]
 
+  @@unique([organisationId, id])
   @@unique([documentId, versionNumber])
-  @@index([organisationId, documentId, versionNumber])
+  @@index([organisationId, documentId, versionNumber(sort: Desc)])
+  @@index([organisationId, createdAt(sort: Desc)])
   @@map("document_versions")
 }
 
@@ -191,13 +198,14 @@ model ComparisonRun {
   updatedAt        DateTime         @updatedAt @map("updated_at")
 
   organisation Organisation    @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  document     Document        @relation(fields: [documentId], references: [id], onDelete: Restrict)
-  fromVersion  DocumentVersion @relation("FromVersion", fields: [fromVersionId], references: [id], onDelete: Restrict)
-  toVersion    DocumentVersion @relation("ToVersion", fields: [toVersionId], references: [id], onDelete: Restrict)
-  initiatedBy  User            @relation("ComparisonInitiator", fields: [initiatedById], references: [id], onDelete: Restrict)
+  document     Document        @relation(fields: [organisationId, documentId], references: [organisationId, id], onDelete: Restrict)
+  fromVersion  DocumentVersion @relation("FromVersion", fields: [organisationId, fromVersionId], references: [organisationId, id], onDelete: Restrict)
+  toVersion    DocumentVersion @relation("ToVersion", fields: [organisationId, toVersionId], references: [organisationId, id], onDelete: Restrict)
+  initiatedBy  User            @relation("ComparisonInitiator", fields: [organisationId, initiatedById], references: [organisationId, id], onDelete: Restrict)
   changes      Change[]
 
-  @@index([organisationId, documentId, createdAt])
+  @@unique([organisationId, id])
+  @@index([organisationId, documentId, createdAt(sort: Desc)])
   @@map("comparison_runs")
 }
 
@@ -228,19 +236,22 @@ model Change {
   updatedAt              DateTime     @updatedAt @map("updated_at")
 
   organisation     Organisation     @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  project          Project          @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  document         Document         @relation(fields: [documentId], references: [id], onDelete: Restrict)
-  fromVersion      DocumentVersion  @relation("ChangeFromVersion", fields: [fromVersionId], references: [id], onDelete: Restrict)
-  toVersion        DocumentVersion  @relation("ChangeToVersion", fields: [toVersionId], references: [id], onDelete: Restrict)
-  comparisonRun    ComparisonRun    @relation(fields: [comparisonRunId], references: [id], onDelete: Restrict)
+  project          Project          @relation(fields: [organisationId, projectId], references: [organisationId, id], onDelete: Restrict)
+  document         Document         @relation(fields: [organisationId, documentId], references: [organisationId, id], onDelete: Restrict)
+  fromVersion      DocumentVersion  @relation("ChangeFromVersion", fields: [organisationId, fromVersionId], references: [organisationId, id], onDelete: Restrict)
+  toVersion        DocumentVersion  @relation("ChangeToVersion", fields: [organisationId, toVersionId], references: [organisationId, id], onDelete: Restrict)
+  comparisonRun    ComparisonRun    @relation(fields: [organisationId, comparisonRunId], references: [organisationId, id], onDelete: Restrict)
   latestReviewedBy User?            @relation("LatestChangeReviewer", fields: [latestReviewedById], references: [id], onDelete: SetNull)
   evidence         ChangeEvidence[]
   decisions        ReviewDecision[]
   notifications    Notification[]
 
+  @@unique([organisationId, id])
   @@unique([documentId, fromVersionId, toVersionId, fingerprint])
-  @@index([organisationId, status, createdAt])
-  @@index([organisationId, projectId])
+  @@index([organisationId, status, flaggedForManualReview, createdAt(sort: Desc)])
+  @@index([organisationId, status, latestReviewedAt(sort: Desc)])
+  @@index([organisationId, projectId, status])
+  @@index([affectedDepartments], type: Gin)
   @@map("changes")
 }
 
@@ -255,8 +266,8 @@ model ChangeEvidence {
   createdAt        DateTime     @default(now()) @map("created_at")
 
   organisation  Organisation    @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  change        Change          @relation(fields: [changeId], references: [id], onDelete: Cascade)
-  sourceVersion DocumentVersion @relation(fields: [sourceVersionId], references: [id], onDelete: Restrict)
+  change        Change          @relation(fields: [organisationId, changeId], references: [organisationId, id], onDelete: Cascade)
+  sourceVersion DocumentVersion @relation(fields: [organisationId, sourceVersionId], references: [organisationId, id], onDelete: Restrict)
 
   @@index([organisationId, changeId])
   @@map("change_evidence")
@@ -272,10 +283,11 @@ model ReviewDecision {
   createdAt      DateTime     @default(now()) @map("created_at")
 
   organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  change       Change       @relation(fields: [changeId], references: [id], onDelete: Restrict)
-  reviewer     User         @relation("DecisionReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+  change       Change       @relation(fields: [organisationId, changeId], references: [organisationId, id], onDelete: Restrict)
+  reviewer     User         @relation("DecisionReviewer", fields: [organisationId, reviewerId], references: [organisationId, id], onDelete: Restrict)
 
-  @@index([organisationId, changeId, createdAt])
+  @@index([organisationId, changeId, createdAt(sort: Desc)])
+  @@index([organisationId, createdAt(sort: Desc), id])
   @@map("review_decisions")
 }
 
@@ -292,9 +304,30 @@ model Notification {
   createdAt       DateTime   @default(now()) @map("created_at")
 
   organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Restrict)
-  recipient    User         @relation("NotificationRecipient", fields: [recipientUserId], references: [id], onDelete: Cascade)
-  change       Change       @relation(fields: [changeId], references: [id], onDelete: Cascade)
+  recipient    User         @relation("NotificationRecipient", fields: [organisationId, recipientUserId], references: [organisationId, id], onDelete: Cascade)
+  change       Change       @relation(fields: [organisationId, changeId], references: [organisationId, id], onDelete: Cascade)
 
-  @@index([organisationId, recipientUserId, isRead, createdAt])
+  @@index([organisationId, recipientUserId, isRead, createdAt(sort: Desc), id])
+  @@index([organisationId, recipientUserId, createdAt(sort: Desc), id])
   @@map("notifications")
+}
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  organisationId String   @map("organisation_id") @db.Uuid
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  action         String
+  resourceType   String   @map("resource_type")
+  resourceId     String?  @map("resource_id")
+  outcome        String
+  ipAddress      String?  @map("ip_address")
+  metadata       Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Restrict)
+  actor        User?        @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([organisationId, createdAt(sort: Desc)])
+  @@index([organisationId, action, createdAt(sort: Desc)])
+  @@map("audit_logs")
 }

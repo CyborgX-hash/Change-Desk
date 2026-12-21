@@ -1,11 +1,13 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { ChangeStatus, DecisionType, Department, Role } from '@prisma/client';
-import { prisma } from '../config/prisma';
+import { withTenantDb } from '../config/prisma';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { validateBody, validateParams } from '../middleware/validate';
 import { changeIdParamSchema, reviewChangeSchema } from '../validators/schemas';
 import { assertSameTenant, getTenantContext } from '../utils/tenant';
 import { Errors } from '../utils/errors';
+import { parseCursorPagination, sliceCursorPage } from '../utils/pagination';
+import { recordAuditEvent } from '../utils/audit';
 
 const router = Router();
 
@@ -26,7 +28,7 @@ const changeInclude = {
   }
 };
 
-// Pending changes awaiting reviewer decision
+// Pending changes awaiting reviewer decision (cursor-paginated)
 router.get(
   '/pending',
   requireRole(Role.DESIGNER, Role.REVIEWER),
@@ -34,111 +36,159 @@ router.get(
     try {
       const auth = getTenantContext(req);
       const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
+      const { cursor, limit } = parseCursorPagination(req, 25, 100);
 
-      const changes = await prisma.change.findMany({
-        where: {
-          organisationId: auth.organisationId,
-          status: ChangeStatus.PENDING_REVIEW,
-          ...(projectId ? { projectId } : {})
-        },
-        orderBy: [{ flaggedForManualReview: 'desc' }, { createdAt: 'desc' }],
-        include: changeInclude
+      const page = await withTenantDb(auth.organisationId, async (tx) => {
+        const rows = await tx.change.findMany({
+          where: {
+            organisationId: auth.organisationId,
+            status: ChangeStatus.PENDING_REVIEW,
+            ...(projectId ? { projectId } : {})
+          },
+          orderBy: [{ flaggedForManualReview: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+          take: limit + 1,
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+          include: changeInclude
+        });
+
+        const sliced = sliceCursorPage(rows, limit);
+        return {
+          changes: sliced.items,
+          nextCursor: sliced.nextCursor,
+          hasMore: sliced.hasMore
+        };
       });
 
-      return res.json({ changes });
+      return res.json(page);
     } catch (err) {
       return next(err);
     }
   }
 );
 
-// Official approved changes feed
+// Official approved changes feed (cursor-paginated)
 router.get('/approved', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const auth = getTenantContext(req);
     const projectId = typeof req.query.projectId === 'string' ? req.query.projectId : undefined;
     const deptParam =
       typeof req.query.department === 'string' ? req.query.department.toUpperCase() : undefined;
+    const { cursor, limit } = parseCursorPagination(req, 25, 100);
 
     const isDeptUser = auth.role === Role.MARKETING || auth.role === Role.SALES;
     let departmentFilter: Department | undefined;
 
     if (isDeptUser) {
-      // Marketing and Sales users are strictly scoped to their own department
       departmentFilter = auth.role as Department;
     } else if (deptParam === 'MARKETING' || deptParam === 'SALES') {
       departmentFilter = deptParam as Department;
     }
 
-    const changes = await prisma.change.findMany({
-      where: {
-        organisationId: auth.organisationId,
-        status: ChangeStatus.APPROVED,
-        ...(projectId ? { projectId } : {}),
-        ...(departmentFilter ? { affectedDepartments: { has: departmentFilter } } : {})
-      },
-      orderBy: [{ latestReviewedAt: 'desc' }, { createdAt: 'desc' }],
-      include: changeInclude
+    const page = await withTenantDb(auth.organisationId, async (tx) => {
+      const rows = await tx.change.findMany({
+        where: {
+          organisationId: auth.organisationId,
+          status: ChangeStatus.APPROVED,
+          ...(projectId ? { projectId } : {}),
+          ...(departmentFilter ? { affectedDepartments: { has: departmentFilter } } : {})
+        },
+        orderBy: [{ latestReviewedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        include: changeInclude
+      });
+
+      const sliced = sliceCursorPage(rows, limit);
+      return {
+        changes: sliced.items,
+        nextCursor: sliced.nextCursor,
+        hasMore: sliced.hasMore
+      };
     });
 
-    return res.json({ changes });
+    return res.json(page);
   } catch (err) {
     return next(err);
   }
 });
 
-// Rejected changes list
+// Rejected changes list (cursor-paginated)
 router.get(
   '/rejected',
   requireRole(Role.DESIGNER, Role.REVIEWER),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const auth = getTenantContext(req);
-      const changes = await prisma.change.findMany({
-        where: {
-          organisationId: auth.organisationId,
-          status: ChangeStatus.REJECTED
-        },
-        orderBy: [{ latestReviewedAt: 'desc' }, { createdAt: 'desc' }],
-        include: changeInclude
+      const { cursor, limit } = parseCursorPagination(req, 25, 100);
+
+      const page = await withTenantDb(auth.organisationId, async (tx) => {
+        const rows = await tx.change.findMany({
+          where: {
+            organisationId: auth.organisationId,
+            status: ChangeStatus.REJECTED
+          },
+          orderBy: [{ latestReviewedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+          take: limit + 1,
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+          include: changeInclude
+        });
+
+        const sliced = sliceCursorPage(rows, limit);
+        return {
+          changes: sliced.items,
+          nextCursor: sliced.nextCursor,
+          hasMore: sliced.hasMore
+        };
       });
 
-      return res.json({ changes });
+      return res.json(page);
     } catch (err) {
       return next(err);
     }
   }
 );
 
-// Immutable review decision audit history
+// Immutable review decision audit history (cursor-paginated)
 router.get(
   '/decisions',
   requireRole(Role.DESIGNER, Role.REVIEWER),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const auth = getTenantContext(req);
-      const decisions = await prisma.reviewDecision.findMany({
-        where: { organisationId: auth.organisationId },
-        orderBy: { createdAt: 'desc' },
-        take: 100,
-        include: {
-          reviewer: { select: { id: true, fullName: true, role: true } },
-          change: {
-            select: {
-              id: true,
-              field: true,
-              oldValue: true,
-              newValue: true,
-              status: true,
-              affectedDepartments: true,
-              project: { select: { id: true, name: true, code: true } },
-              document: { select: { id: true, title: true } }
+      const { cursor, limit } = parseCursorPagination(req, 30, 100);
+
+      const page = await withTenantDb(auth.organisationId, async (tx) => {
+        const rows = await tx.reviewDecision.findMany({
+          where: { organisationId: auth.organisationId },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: limit + 1,
+          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+          include: {
+            reviewer: { select: { id: true, fullName: true, role: true } },
+            change: {
+              select: {
+                id: true,
+                field: true,
+                oldValue: true,
+                newValue: true,
+                status: true,
+                affectedDepartments: true,
+                project: { select: { id: true, name: true, code: true } },
+                document: { select: { id: true, title: true } }
+              }
             }
           }
-        }
+        });
+
+        const sliced = sliceCursorPage(rows, limit);
+        return {
+          decisions: sliced.items,
+          nextCursor: sliced.nextCursor,
+          hasMore: sliced.hasMore
+        };
       });
 
-      return res.json({ decisions });
+      return res.json(page);
     } catch (err) {
       return next(err);
     }
@@ -152,12 +202,13 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const auth = getTenantContext(req);
-      const change = await prisma.change.findUnique({
-        where: { id: req.params.changeId },
-        include: changeInclude
+      const scoped = await withTenantDb(auth.organisationId, async (tx) => {
+        const change = await tx.change.findFirst({
+          where: { id: req.params.changeId, organisationId: auth.organisationId },
+          include: changeInclude
+        });
+        return assertSameTenant(change, auth.organisationId, 'Change');
       });
-
-      const scoped = assertSameTenant(change, auth.organisationId, 'Change');
 
       if (auth.role === Role.MARKETING || auth.role === Role.SALES) {
         if (
@@ -177,7 +228,7 @@ router.get(
   }
 );
 
-// Approve or reject a pending change (REVIEWER only, atomic DB transaction)
+// Approve or reject a pending change (REVIEWER only, atomic RLS transaction)
 router.post(
   '/:changeId/review',
   requireRole(Role.REVIEWER),
@@ -191,9 +242,9 @@ router.post(
         comment: string;
       };
 
-      const result = await prisma.$transaction(async (tx) => {
-        const existing = await tx.change.findUnique({
-          where: { id: req.params.changeId },
+      const result = await withTenantDb(auth.organisationId, async (tx) => {
+        const existing = await tx.change.findFirst({
+          where: { id: req.params.changeId, organisationId: auth.organisationId },
           include: {
             project: { select: { name: true, code: true } },
             document: { select: { title: true } }
@@ -212,7 +263,6 @@ router.post(
         const nextStatus =
           decision === 'APPROVED' ? ChangeStatus.APPROVED : ChangeStatus.REJECTED;
 
-        // Atomic conditional update guards against concurrent double-review races
         const updatedCount = await tx.change.updateMany({
           where: {
             id: scoped.id,
@@ -277,8 +327,19 @@ router.post(
           }
         }
 
-        const updatedChange = await tx.change.findUnique({
-          where: { id: scoped.id },
+        await recordAuditEvent(tx, {
+          organisationId: auth.organisationId,
+          actorUserId: auth.userId,
+          action: decision === 'APPROVED' ? 'CHANGE_APPROVED' : 'CHANGE_REJECTED',
+          resourceType: 'CHANGE',
+          resourceId: scoped.id,
+          outcome: 'SUCCESS',
+          ipAddress: req.ip,
+          metadata: { notificationsCreated }
+        });
+
+        const updatedChange = await tx.change.findFirst({
+          where: { id: scoped.id, organisationId: auth.organisationId },
           include: changeInclude
         });
 

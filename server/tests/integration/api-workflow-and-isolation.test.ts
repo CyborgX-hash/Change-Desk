@@ -5,13 +5,18 @@ import { PrismaClient, Role } from '@prisma/client';
 import request from 'supertest';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';
 
-// Ensure test environment and dedicated test database BEFORE importing app
+// Ensure test environment and least-privilege test database BEFORE importing app
 process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL =
   process.env.TEST_DATABASE_URL ||
-  'postgresql://sakshamsontakke@localhost:5432/change_desk_test?schema=public';
+  'postgresql://change_desk_app:change_desk_app_local_pw@localhost:5432/change_desk_test?schema=public';
 process.env.JWT_SECRET = 'test-secret-for-automated-suite-min-32-chars!!';
 process.env.UPLOAD_DIR = './storage/test-uploads';
+
+const ADMIN_TEST_DB_URL =
+  process.env.TEST_ADMIN_DATABASE_URL ||
+  'postgresql://sakshamsontakke@localhost:5432/change_desk_test?schema=public';
+const adminPrisma = new PrismaClient({ datasources: { db: { url: ADMIN_TEST_DB_URL } } });
 
 import { createApp } from '../../src/app';
 import { prisma } from '../../src/config/prisma';
@@ -46,32 +51,25 @@ function loginAgent(email: string) {
 }
 
 async function resetTestDatabase(client: PrismaClient) {
-  await client.notification.deleteMany();
-  await client.reviewDecision.deleteMany();
-  await client.changeEvidence.deleteMany();
-  await client.change.deleteMany();
-  await client.comparisonRun.deleteMany();
-  await client.documentVersion.deleteMany();
-  await client.document.deleteMany();
-  await client.project.deleteMany();
-  await client.user.deleteMany();
-  await client.organisation.deleteMany();
+  await client.$executeRawUnsafe(
+    'TRUNCATE TABLE audit_logs, notifications, review_decisions, change_evidence, changes, comparison_runs, document_versions, documents, projects, users, organisations CASCADE'
+  );
 }
 
 beforeAll(async () => {
-  await resetTestDatabase(prisma);
+  await resetTestDatabase(adminPrisma);
   const passwordHash = await bcrypt.hash(TEST_PASSWORD, 10);
 
-  const alpha = await prisma.organisation.create({
+  const alpha = await adminPrisma.organisation.create({
     data: { name: 'Organisation Alpha', slug: 'org-alpha' }
   });
-  const beta = await prisma.organisation.create({
+  const beta = await adminPrisma.organisation.create({
     data: { name: 'Organisation Beta', slug: 'org-beta' }
   });
   alphaOrgId = alpha.id;
   betaOrgId = beta.id;
 
-  const alphaDesigner = await prisma.user.create({
+  const alphaDesigner = await adminPrisma.user.create({
     data: {
       organisationId: alpha.id,
       email: 'designer@alpha.test',
@@ -80,7 +78,7 @@ beforeAll(async () => {
       passwordHash
     }
   });
-  await prisma.user.create({
+  await adminPrisma.user.create({
     data: {
       organisationId: alpha.id,
       email: 'reviewer@alpha.test',
@@ -89,7 +87,7 @@ beforeAll(async () => {
       passwordHash
     }
   });
-  await prisma.user.create({
+  await adminPrisma.user.create({
     data: {
       organisationId: alpha.id,
       email: 'marketing@alpha.test',
@@ -98,7 +96,7 @@ beforeAll(async () => {
       passwordHash
     }
   });
-  await prisma.user.create({
+  await adminPrisma.user.create({
     data: {
       organisationId: alpha.id,
       email: 'sales@alpha.test',
@@ -107,7 +105,7 @@ beforeAll(async () => {
       passwordHash
     }
   });
-  const betaReviewer = await prisma.user.create({
+  const betaReviewer = await adminPrisma.user.create({
     data: {
       organisationId: beta.id,
       email: 'reviewer@beta.test',
@@ -117,7 +115,7 @@ beforeAll(async () => {
     }
   });
 
-  const alphaProj = await prisma.project.create({
+  const alphaProj = await adminPrisma.project.create({
     data: {
       organisationId: alpha.id,
       name: 'Cedar Heights',
@@ -127,7 +125,7 @@ beforeAll(async () => {
   });
   alphaProjectId = alphaProj.id;
 
-  const alphaDoc = await prisma.document.create({
+  const alphaDoc = await adminPrisma.document.create({
     data: {
       organisationId: alpha.id,
       projectId: alphaProj.id,
@@ -137,7 +135,7 @@ beforeAll(async () => {
   });
   alphaDocumentId = alphaDoc.id;
 
-  const betaProj = await prisma.project.create({
+  const betaProj = await adminPrisma.project.create({
     data: {
       organisationId: beta.id,
       name: 'Maple Court',
@@ -150,11 +148,16 @@ beforeAll(async () => {
 
 afterAll(async () => {
   resetAIProvider();
-  await resetTestDatabase(prisma);
+  await resetTestDatabase(adminPrisma);
+  await adminPrisma.$disconnect();
   await prisma.$disconnect();
   const testUploadDir = path.resolve(__dirname, '../../storage/test-uploads');
+  const testPrivateDir = path.resolve(__dirname, '../../storage/private-objects');
   if (fs.existsSync(testUploadDir)) {
     fs.rmSync(testUploadDir, { recursive: true, force: true });
+  }
+  if (fs.existsSync(testPrivateDir)) {
+    fs.rmSync(testPrivateDir, { recursive: true, force: true });
   }
 });
 
@@ -231,13 +234,21 @@ describe('End-to-end document versioning, AI comparison, RBAC, review & notifica
     expect(v2Res.body.version.versionNumber).toBe(2);
     alphaVersion2Id = v2Res.body.version.id;
 
-    // Verify both versions remain intact and downloadable
+    // Verify version list omits heavy extractedText, while single-version endpoint returns it
     const docRes = await designer.get(`/api/documents/${alphaDocumentId}`);
     expect(docRes.status).toBe(200);
     expect(docRes.body.document.versions).toHaveLength(2);
-    const v1 = docRes.body.document.versions.find((v: { id: string }) => v.id === alphaVersion1Id);
-    expect(v1.extractedText).toContain('limestone');
-    expect(v1.extractedText).toContain('1,200 sqm');
+    const v1Summary = docRes.body.document.versions.find(
+      (v: { id: string }) => v.id === alphaVersion1Id
+    );
+    expect(v1Summary.extractedText).toBeUndefined();
+
+    const v1Detail = await designer.get(
+      `/api/documents/${alphaDocumentId}/versions/${alphaVersion1Id}`
+    );
+    expect(v1Detail.status).toBe(200);
+    expect(v1Detail.body.version.extractedText).toContain('limestone');
+    expect(v1Detail.body.version.extractedText).toContain('1,200 sqm');
 
     const dlRes = await designer.get(
       `/api/documents/${alphaDocumentId}/versions/${alphaVersion1Id}/download`

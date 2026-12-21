@@ -9,6 +9,17 @@ interface JwtPayload {
   sub: string;
 }
 
+interface AuthLookupRow {
+  id: string;
+  organisation_id: string;
+  email: string;
+  full_name: string;
+  role: Role;
+  is_active: boolean;
+  organisation_name: string;
+  organisation_slug: string;
+}
+
 export function signSessionToken(userId: string): string {
   return jwt.sign({ sub: userId }, env.JWT_SECRET, {
     algorithm: 'HS256',
@@ -44,40 +55,26 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       return next(Errors.unauthorized('Invalid session token'));
     }
 
-    // Always re-fetch user + organisation from PostgreSQL so deactivated users or
-    // changed roles/organisations take effect immediately — never trust stale JWT claims
-    // or any client-supplied organisationId.
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.sub },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        role: true,
-        isActive: true,
-        organisationId: true,
-        organisation: {
-          select: {
-            id: true,
-            name: true,
-            slug: true
-          }
-        }
-      }
-    });
+    // Re-verify active status, role, and organisation from PostgreSQL via
+    // SECURITY DEFINER lookup so `users` table remains strictly RLS-protected.
+    const rows = await prisma.$queryRaw<AuthLookupRow[]>`
+      SELECT id, organisation_id, email, full_name, role, is_active, organisation_name, organisation_slug
+      FROM auth_lookup_user_by_id(${decoded.sub}::uuid)
+    `;
+    const user = rows[0];
 
-    if (!user || !user.isActive || !user.organisation) {
+    if (!user || !user.is_active) {
       return next(Errors.unauthorized('Account is inactive or no longer exists'));
     }
 
     req.auth = Object.freeze({
       userId: user.id,
-      organisationId: user.organisationId,
-      organisationName: user.organisation.name,
-      organisationSlug: user.organisation.slug,
+      organisationId: user.organisation_id,
+      organisationName: user.organisation_name,
+      organisationSlug: user.organisation_slug,
       role: user.role,
       email: user.email,
-      fullName: user.fullName
+      fullName: user.full_name
     });
 
     return next();

@@ -75,7 +75,7 @@ export interface DocumentVersion {
   mimeType: string;
   fileSizeBytes: number;
   sha256Hash: string;
-  extractedText: string;
+  extractedText?: string;
   createdAt: string;
   uploadedBy: { id: string; fullName: string; role?: Role };
 }
@@ -181,8 +181,8 @@ export interface ComparisonDetail {
       title: string;
       project: { id: string; name: string; code: string };
     };
-    fromVersion: { id: string; versionNumber: number; originalFilename: string; extractedText: string };
-    toVersion: { id: string; versionNumber: number; originalFilename: string; extractedText: string };
+    fromVersion: { id: string; versionNumber: number; originalFilename: string };
+    toVersion: { id: string; versionNumber: number; originalFilename: string };
     initiatedBy: { id: string; fullName: string };
   };
   changes: ChangeRecord[];
