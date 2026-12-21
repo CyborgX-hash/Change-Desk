@@ -4,6 +4,12 @@ All notable changes to **Project Change Desk** are recorded chronologically.
 
 ## [Unreleased]
 
+### Phase 8 & 9 — Enterprise React Frontend UI (2026-12-21)
+- Built restrained enterprise design system (`tokens.css`, `global.css`, `pages.module.css`) and reusable components (`Button`, `Badge`, `StatusBadge`, `DepartmentBadge`, `Card`, `Modal`, `Toast`, `ChangeCard`, `PageHeader`, `EmptyState`, `ErrorBanner`, `LoadingState`).
+- Built `AppShell` with dark slate sidebar, org badge, role indicator, notification dropdown, user menu, and responsive mobile drawer.
+- Built all workflow pages backed by live API endpoints: `LoginPage`, `DashboardPage`, `ProjectsPage`, `ProjectDetailPage`, `DocumentDetailPage`, `ComparisonDetailPage`, `PendingReviewPage`, `ApprovedFeedPage`, `HistoryPage`, `NotificationsPage`, `SettingsPage`.
+- Verified clean TypeScript + Vite production build (`client/dist`).
+
 ### Phases 3–7 — Complete Backend API, Security, AI & Workflows (2026-12-21)
 - Implemented `HttpOnly` cookie JWT authentication (`/api/auth/login`, `/logout`, `/me`) with PostgreSQL re-verification on every request.
 - Implemented centralized RBAC (`requireRole`) and strict multi-tenant scoping (`assertSameTenant`, `getTenantContext`).

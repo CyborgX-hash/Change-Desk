@@ -58,20 +58,20 @@ Checklist tracking completed, ongoing, and pending tasks across all phases.
 - [x] Commit and push Phase 7
 
 ## Phase 8 — Professional Enterprise Frontend UI
-- [ ] Build reusable UI component library & CSS design system
-- [ ] Build Login page & AppShell (Sidebar, TopBar, Org badge, Notification dropdown, Profile menu)
-- [ ] Build Dashboard (role-adaptive real metrics)
-- [ ] Build Projects & Project Details pages
-- [ ] Build Document Version History & Upload interface
-- [ ] Build AI Comparison Results page
-- [ ] Build Pending Review Queue (approve/reject with comment + evidence viewer)
-- [ ] Build Approved Changes Feed & Rejected/Decision History pages
-- [ ] Build Notifications page & Organisation Settings page
-- [ ] Verify responsive layout, loading/empty/error states, and `npm run build`
-- [ ] Commit and push Phase 8
+- [x] Build reusable UI component library & CSS design system
+- [x] Build Login page & AppShell (Sidebar, TopBar, Org badge, Notification dropdown, Profile menu)
+- [x] Build Dashboard (role-adaptive real metrics)
+- [x] Build Projects & Project Details pages
+- [x] Build Document Version History & Upload interface
+- [x] Build AI Comparison Results page
+- [x] Build Pending Review Queue (approve/reject with comment + evidence viewer)
+- [x] Build Approved Changes Feed & Rejected/Decision History pages
+- [x] Build Notifications page & Organisation Settings page
+- [x] Verify responsive layout, loading/empty/error states, and `npm run build`
+- [x] Commit and push Phase 8
 
 ## Phase 9 — Synthetic Test Data Verification
-- [ ] Confirm Alpha Cedar Heights v1/v2 and Beta Maple Court v1 sample files & seeded records
+- [x] Confirm Alpha Cedar Heights v1/v2 and Beta Maple Court v1 sample files & seeded records
 
 ## Phase 10 — Automated Testing & Security QA
 - [ ] Write unit tests (AI parsing, Zod validation, evidence grounding, file validation)
